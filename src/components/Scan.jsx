@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react"
+import GradientBackground from "./GradientBackground"
 
 const Scan = () => {
   const [status, setStatus] = useState("loading")
@@ -21,7 +22,8 @@ const Scan = () => {
   }, [])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950">
+    <div className="relative z-0 min-h-screen flex items-center justify-center bg-slate-950">
+      <GradientBackground />
       {status === "loading" && (
         <p className="text-xl text-slate-400">Loading...</p>
       )}
