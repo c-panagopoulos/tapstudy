@@ -4,8 +4,7 @@ import SimpleBarChart from "./components/SimpleBarChart"
 import GoalProgressRing from "./components/GoalProgressRing"
 import Scan from "./components/Scan"
 
-const dayKey = (dateStr) =>
-  new Date(dateStr).toLocaleDateString('en-CA', { timeZone: 'UTC' })
+const dayKey = (dateStr) => dateStr.slice(0, 10)
 
 const todayKey = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
@@ -109,6 +108,8 @@ const Dashboard = () => {
       setDailyStats(data)
     }
     fetchDaily()
+    const interval = setInterval(fetchDaily, 5000)
+    return () => clearInterval(interval)
   }, [])
 
   useEffect(() => {

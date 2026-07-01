@@ -51,8 +51,8 @@ app.get("/api/settings", (req, res) => {
 
 app.get("/api/stats/daily", async (req, res) => {
   const result = await pool.query(`
-SELECT 
-  DATE(start_time AT TIME ZONE 'Europe/Athens') AS day,
+SELECT
+  TO_CHAR(DATE(start_time AT TIME ZONE 'Europe/Athens'), 'YYYY-MM-DD') AS day,
   ROUND(EXTRACT(EPOCH FROM SUM(end_time - start_time)) / 60, 1) AS total_minutes
 FROM sessions
 WHERE end_time IS NOT NULL
