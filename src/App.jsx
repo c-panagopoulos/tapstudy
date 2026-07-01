@@ -2,6 +2,7 @@ import { useState, useEffect } from "react"
 import { Routes, Route, Link } from "react-router-dom"
 import SimpleBarChart from "./components/SimpleBarChart"
 import GoalProgressRing from "./components/GoalProgressRing"
+import AnimatedList from "./components/AnimatedList"
 import Scan from "./components/Scan"
 
 const dayKey = (dateStr) => dateStr.slice(0, 10)
@@ -204,12 +205,12 @@ const Dashboard = () => {
             <h2 className="text-base font-semibold text-slate-100">Sessions</h2>
             <span className="text-xs text-slate-500">{sessions.length} total</span>
           </div>
-          <div className="divide-y divide-slate-800">
-            {sessions.map(session => {
+          <AnimatedList
+            items={sessions.map(session => {
               const active = !session.end_time
               const duration = formatDuration(session.start_time, session.end_time)
               return (
-                <div key={session.id} className="flex items-center justify-between py-3">
+                <div className="flex items-center justify-between py-3">
                   <div className="flex items-center gap-3">
                     <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm ${active ? "bg-emerald-400/10" : "bg-slate-800"}`}>
                       🕐
@@ -232,7 +233,10 @@ const Dashboard = () => {
                 </div>
               )
             })}
-          </div>
+            showGradients={true}
+            enableArrowNavigation={true}
+            displayScrollbar={true}
+          />
         </div>
       </div>
     </div>
