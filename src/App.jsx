@@ -1,10 +1,26 @@
 import { useState, useEffect, useRef } from "react"
 import { Routes, Route, Link } from "react-router-dom"
+import { motion } from "motion/react"
 import SimpleBarChart from "./components/SimpleBarChart"
 import GoalProgressRing from "./components/GoalProgressRing"
 import AnimatedList from "./components/AnimatedList"
 import GradientBackground from "./components/GradientBackground"
 import Scan from "./components/Scan"
+
+const fadeUp = {
+  hidden: { opacity: 0, y: 16 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: "easeOut" } }
+}
+
+const fadeLeft = {
+  hidden: { opacity: 0, x: -24 },
+  visible: { opacity: 1, x: 0, transition: { duration: 0.4, ease: "easeOut" } }
+}
+
+const stagger = (staggerChildren) => ({
+  hidden: {},
+  visible: { transition: { staggerChildren } }
+})
 
 const dayKey = (dateStr) => dateStr.slice(0, 10)
 
@@ -63,7 +79,7 @@ const computeStats = (dailyStats) => {
 }
 
 const StatCard = ({ label, value, sublabel, icon, iconClass }) => (
-  <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
+  <div className="h-full bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
     <div className="flex items-center justify-between mb-4">
       <span className="text-sm text-slate-400">{label}</span>
       <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconClass}`}>
@@ -142,8 +158,13 @@ const Dashboard = () => {
   return (
     <div className="relative z-0 min-h-screen bg-slate-950 p-6">
       <GradientBackground />
-      <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+      <motion.div
+        className="max-w-7xl mx-auto space-y-6"
+        variants={stagger(0.15)}
+        initial="hidden"
+        animate="visible"
+      >
+        <motion.div variants={fadeUp} className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-blue-500 flex items-center justify-center text-lg">
               📊
@@ -167,57 +188,68 @@ const Dashboard = () => {
               + New Session
             </Link>
           </div>
-        </div>
+        </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          <div ref={leftColRef} className="lg:col-span-2 space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <GoalProgressRing
-                current={todayMinutes}
-                goal={dailyGoalMinutes}
-                metMinimum={metMinimum}
-                label={`${metMinimum ? '✓ ' : ''}${formatHoursMinutes(todayMinutes)} / ${formatHoursMinutes(dailyGoalMinutes)}`}
-              />
-              <StatCard
-                label="Today"
-                value={formatHoursMinutes(todayMinutes)}
-                sublabel="Time studied"
-                icon="📖"
-                iconClass="bg-blue-500/10"
-              />
-              <StatCard
-                label="Weekly total"
-                value={formatHoursMinutes(weeklyTotal)}
-                sublabel={`${activeDays} active days`}
-                icon="Σ"
-                iconClass="bg-emerald-400/10 text-emerald-400"
-              />
-              <StatCard
-                label="Average / day"
-                value={formatHoursMinutes(average)}
-                sublabel="per active day"
-                icon="〜"
-                iconClass="bg-amber-400/10 text-amber-400"
-              />
-              <StatCard
-                label="Streak"
-                value={streak}
-                sublabel="day streak"
-                icon="🔥"
-                iconClass="bg-orange-400/10"
-              />
-            </div>
+        <motion.div variants={stagger(0.15)} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+          <motion.div variants={stagger(0.12)} ref={leftColRef} className="lg:col-span-2 space-y-6">
+            <motion.div variants={stagger(0.07)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <motion.div variants={fadeLeft} className="sm:col-span-2 lg:col-span-2">
+                <GoalProgressRing
+                  current={todayMinutes}
+                  goal={dailyGoalMinutes}
+                  metMinimum={metMinimum}
+                  label={`${metMinimum ? '✓ ' : ''}${formatHoursMinutes(todayMinutes)} / ${formatHoursMinutes(dailyGoalMinutes)}`}
+                />
+              </motion.div>
+              <motion.div variants={fadeLeft}>
+                <StatCard
+                  label="Today"
+                  value={formatHoursMinutes(todayMinutes)}
+                  sublabel="Time studied"
+                  icon="📖"
+                  iconClass="bg-blue-500/10"
+                />
+              </motion.div>
+              <motion.div variants={fadeLeft}>
+                <StatCard
+                  label="Weekly total"
+                  value={formatHoursMinutes(weeklyTotal)}
+                  sublabel={`${activeDays} active days`}
+                  icon="Σ"
+                  iconClass="bg-emerald-400/10 text-emerald-400"
+                />
+              </motion.div>
+              <motion.div variants={fadeLeft}>
+                <StatCard
+                  label="Average / day"
+                  value={formatHoursMinutes(average)}
+                  sublabel="per active day"
+                  icon="〜"
+                  iconClass="bg-amber-400/10 text-amber-400"
+                />
+              </motion.div>
+              <motion.div variants={fadeLeft}>
+                <StatCard
+                  label="Streak"
+                  value={streak}
+                  sublabel="day streak"
+                  icon="🔥"
+                  iconClass="bg-orange-400/10"
+                />
+              </motion.div>
+            </motion.div>
 
-            <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
+            <motion.div variants={fadeUp} className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
               <h2 className="text-base font-semibold text-slate-100 mb-1">
                 Study time per day
               </h2>
               <p className="text-xs text-slate-500 mb-2">Last 7 days</p>
               <SimpleBarChart data={dailyStats} />
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
 
-          <div
+          <motion.div
+            variants={fadeUp}
             id="sessions"
             className="lg:col-span-1 bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
             style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
@@ -261,9 +293,9 @@ const Dashboard = () => {
                 displayScrollbar={true}
               />
             </div>
-          </div>
-        </div>
-      </div>
+          </motion.div>
+        </motion.div>
+      </motion.div>
     </div>
   )
 }

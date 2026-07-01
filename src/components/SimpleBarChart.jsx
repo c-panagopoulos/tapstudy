@@ -19,6 +19,7 @@ const SimpleBarChart = (props) => {
         <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 12 }} label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: '#94a3b8' }} />
         <Tooltip
           labelFormatter={formatDate}
+          cursor={{ fill: 'rgba(59, 130, 246, 0.08)' }}
           contentStyle={{ background: '#131c2e', border: '1px solid #263248', borderRadius: 8, color: '#e6ebf5' }}
           labelStyle={{ color: '#94a3b8' }}
         />
