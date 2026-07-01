@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { Routes, Route, Link } from "react-router-dom"
 import SimpleBarChart from "./components/SimpleBarChart"
+import GoalProgressRing from "./components/GoalProgressRing"
 import Scan from "./components/Scan"
 
 const dayKey = (dateStr) =>
@@ -87,6 +88,7 @@ const StatusBadge = ({ active }) => (
 const Dashboard = () => {
   const [sessions, setSessions] = useState([])
   const [dailyStats, setDailyStats] = useState([])
+  const [dailyGoalMinutes, setDailyGoalMinutes] = useState(0)
 
   useEffect(() => {
     const fetchSessions = async () => {
@@ -106,6 +108,15 @@ const Dashboard = () => {
       setDailyStats(data)
     }
     fetchDaily()
+  }, [])
+
+  useEffect(() => {
+    const fetchSettings = async () => {
+      const res = await fetch('http://localhost:3000/api/settings')
+      const data = await res.json()
+      setDailyGoalMinutes(data.dailyGoalMinutes)
+    }
+    fetchSettings()
   }, [])
 
   const { todayMinutes, weeklyTotal, activeDays, average, streak } = computeStats(dailyStats)
@@ -139,7 +150,12 @@ const Dashboard = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <GoalProgressRing
+            current={todayMinutes}
+            goal={dailyGoalMinutes}
+            label={`${formatHoursMinutes(todayMinutes)} / ${formatHoursMinutes(dailyGoalMinutes)}`}
+          />
           <StatCard
             label="Today"
             value={formatHoursMinutes(todayMinutes)}
