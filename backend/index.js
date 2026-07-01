@@ -43,7 +43,10 @@ app.get("/api/sessions", async (req, res) => {
 });
 
 app.get("/api/settings", (req, res) => {
-  res.json({ dailyGoalMinutes: Number(process.env.DAILY_GOAL_MINUTES) || 0 });
+  res.json({
+    dailyGoalMinutes: Number(process.env.DAILY_GOAL_MINUTES) || 0,
+    dailyMinimumMinutes: Number(process.env.DAILY_MINIMUM_MINUTES) || 0,
+  });
 });
 
 app.get("/api/stats/daily", async (req, res) => {

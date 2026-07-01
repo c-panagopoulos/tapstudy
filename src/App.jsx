@@ -89,6 +89,7 @@ const Dashboard = () => {
   const [sessions, setSessions] = useState([])
   const [dailyStats, setDailyStats] = useState([])
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(0)
+  const [dailyMinimumMinutes, setDailyMinimumMinutes] = useState(0)
 
   useEffect(() => {
     const fetchSessions = async () => {
@@ -115,18 +116,20 @@ const Dashboard = () => {
       const res = await fetch('http://localhost:3000/api/settings')
       const data = await res.json()
       setDailyGoalMinutes(data.dailyGoalMinutes)
+      setDailyMinimumMinutes(data.dailyMinimumMinutes)
     }
     fetchSettings()
   }, [])
 
   const { todayMinutes, weeklyTotal, activeDays, average, streak } = computeStats(dailyStats)
+  const metMinimum = todayMinutes >= dailyMinimumMinutes
 
   return (
     <div className="min-h-screen bg-slate-950 p-6">
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-indigo-500 flex items-center justify-center text-lg">
+            <div className="w-11 h-11 rounded-xl bg-blue-500 flex items-center justify-center text-lg">
               📊
             </div>
             <div>
@@ -137,13 +140,13 @@ const Dashboard = () => {
           <div className="flex items-center gap-3">
             <a
               href="#sessions"
-              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 hover:border-indigo-500 transition-colors"
+              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 hover:border-blue-500 transition-colors"
             >
               History
             </a>
             <Link
               to="/scan"
-              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-indigo-500 text-white hover:bg-indigo-400 transition-colors"
+              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-blue-500 text-white hover:bg-blue-400 transition-colors"
             >
               + New Session
             </Link>
@@ -154,14 +157,15 @@ const Dashboard = () => {
           <GoalProgressRing
             current={todayMinutes}
             goal={dailyGoalMinutes}
-            label={`${formatHoursMinutes(todayMinutes)} / ${formatHoursMinutes(dailyGoalMinutes)}`}
+            metMinimum={metMinimum}
+            label={`${metMinimum ? '✓ ' : ''}${formatHoursMinutes(todayMinutes)} / ${formatHoursMinutes(dailyGoalMinutes)}`}
           />
           <StatCard
             label="Today"
             value={formatHoursMinutes(todayMinutes)}
             sublabel="Time studied"
             icon="📖"
-            iconClass="bg-indigo-500/10"
+            iconClass="bg-blue-500/10"
           />
           <StatCard
             label="Weekly total"

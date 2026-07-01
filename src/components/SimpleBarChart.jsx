@@ -23,7 +23,7 @@ const SimpleBarChart = (props) => {
           labelStyle={{ color: '#94a3b8' }}
         />
         <Legend wrapperStyle={{ color: '#94a3b8', fontSize: 12 }} />
-        <Bar dataKey="total_hours" name="Hours studied" fill="#6366f1" radius={[10, 10, 0, 0]} />
+        <Bar dataKey="total_hours" name="Hours studied" fill="#3b82f6" radius={[10, 10, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )
