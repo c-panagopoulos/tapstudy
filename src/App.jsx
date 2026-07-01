@@ -79,7 +79,7 @@ const computeStats = (dailyStats) => {
 }
 
 const StatCard = ({ label, value, sublabel, icon, iconClass }) => (
-  <div className="h-full bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
+  <div className="glow-card h-full bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5 transition-transform duration-300 hover:-translate-y-1">
     <div className="flex items-center justify-between mb-4">
       <span className="text-sm text-slate-400">{label}</span>
       <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconClass}`}>
@@ -239,7 +239,11 @@ const Dashboard = () => {
               </motion.div>
             </motion.div>
 
-            <motion.div variants={fadeUp} className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
+            <motion.div
+              variants={fadeUp}
+              whileHover={{ y: -4 }}
+              className="glow-card bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5"
+            >
               <h2 className="text-base font-semibold text-slate-100 mb-1">
                 Study time per day
               </h2>
@@ -250,8 +254,9 @@ const Dashboard = () => {
 
           <motion.div
             variants={fadeUp}
+            whileHover={{ y: -4 }}
             id="sessions"
-            className="lg:col-span-1 bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
+            className="glow-card lg:col-span-1 bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
             style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
           >
             <div className="flex items-center justify-between mb-2 shrink-0">

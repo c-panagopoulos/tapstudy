@@ -1,1 +1,13 @@
 @import "tailwindcss";
+
+@layer components {
+  .glow-card {
+    border: 1px solid rgba(59, 130, 246, 0.14);
+    box-shadow: 0 0 24px -10px rgba(59, 130, 246, 0.35);
+    transition: border-color 300ms ease, box-shadow 300ms ease;
+  }
+  .glow-card:hover {
+    border-color: rgba(59, 130, 246, 0.5);
+    box-shadow: 0 0 32px -6px rgba(59, 130, 246, 0.55);
+  }
+}
