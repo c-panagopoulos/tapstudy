@@ -9,12 +9,21 @@ const dayKey = (dateStr) =>
 const todayKey = () =>
   new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
 
+const formatHoursMinutes = (rawMinutes) => {
+  const totalMinutes = Math.round(rawMinutes)
+  const h = Math.floor(totalMinutes / 60)
+  const m = totalMinutes % 60
+  if (h === 0) return `${m}m`
+  return `${h}h ${m}m`
+}
+
 const formatDuration = (start, end) => {
   if (!end) return null
   const totalSeconds = Math.max(0, Math.round((new Date(end) - new Date(start)) / 1000))
-  const m = Math.floor(totalSeconds / 60)
+  const h = Math.floor(totalSeconds / 3600)
+  const m = Math.floor((totalSeconds % 3600) / 60)
   const s = totalSeconds % 60
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
 const computeStats = (dailyStats) => {
@@ -35,7 +44,7 @@ const computeStats = (dailyStats) => {
     }
     cursor.setUTCDate(cursor.getUTCDate() - 1)
   }
-  const average = activeDays > 0 ? Math.round(weeklyTotal / activeDays) : 0
+  const average = activeDays > 0 ? weeklyTotal / activeDays : 0
 
   let streak = 0
   const streakCursor = new Date(`${today}T00:00:00Z`)
@@ -71,7 +80,7 @@ const StatusBadge = ({ active }) => (
     }`}
   >
     <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-slate-400"}`} />
-    {active ? "Σε εξέλιξη" : "Ολοκληρώθηκε"}
+    {active ? "In progress" : "Completed"}
   </span>
 )
 
@@ -111,7 +120,7 @@ const Dashboard = () => {
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-100">NFC Study Tracker</h1>
-              <p className="text-sm text-slate-400">Παρακολούθηση συνεδριών διαβάσματος</p>
+              <p className="text-sm text-slate-400">Track your study sessions</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -119,43 +128,43 @@ const Dashboard = () => {
               href="#sessions"
               className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 hover:border-indigo-500 transition-colors"
             >
-              Ιστορικό
+              History
             </a>
             <Link
               to="/scan"
               className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-indigo-500 text-white hover:bg-indigo-400 transition-colors"
             >
-              + Νέο Session
+              + New Session
             </Link>
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
-            label="Σήμερα"
-            value={`${todayMinutes}'`}
-            sublabel="Λεπτά διαβάσματος"
+            label="Today"
+            value={formatHoursMinutes(todayMinutes)}
+            sublabel="Time studied"
             icon="📖"
             iconClass="bg-indigo-500/10"
           />
           <StatCard
-            label="Σύνολο εβδομάδας"
-            value={`${weeklyTotal}'`}
-            sublabel={`${activeDays} ενεργές ημέρες`}
+            label="Weekly total"
+            value={formatHoursMinutes(weeklyTotal)}
+            sublabel={`${activeDays} active days`}
             icon="Σ"
             iconClass="bg-emerald-400/10 text-emerald-400"
           />
           <StatCard
-            label="Μέσος όρος / ημέρα"
-            value={`${average}'`}
-            sublabel="ανά ενεργή ημέρα"
+            label="Average / day"
+            value={formatHoursMinutes(average)}
+            sublabel="per active day"
             icon="〜"
             iconClass="bg-amber-400/10 text-amber-400"
           />
           <StatCard
-            label="Σερί"
+            label="Streak"
             value={streak}
-            sublabel="συνεχόμενες ημέρες"
+            sublabel="day streak"
             icon="🔥"
             iconClass="bg-orange-400/10"
           />
@@ -163,16 +172,16 @@ const Dashboard = () => {
 
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
           <h2 className="text-base font-semibold text-slate-100 mb-1">
-            Λεπτά διαβάσματος ανά ημέρα
+            Study time per day
           </h2>
-          <p className="text-xs text-slate-500 mb-2">Τελευταίες 7 ημέρες</p>
+          <p className="text-xs text-slate-500 mb-2">Last 7 days</p>
           <SimpleBarChart data={dailyStats} />
         </div>
 
         <div id="sessions" className="bg-slate-900 border border-slate-800 rounded-2xl p-5 scroll-mt-6">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-base font-semibold text-slate-100">Sessions</h2>
-            <span className="text-xs text-slate-500">{sessions.length} συνολικά</span>
+            <span className="text-xs text-slate-500">{sessions.length} total</span>
           </div>
           <div className="divide-y divide-slate-800">
             {sessions.map(session => {
@@ -186,12 +195,12 @@ const Dashboard = () => {
                     </span>
                     <div>
                       <p className="text-sm text-slate-100">
-                        Έναρξη: {new Date(session.start_time).toLocaleString('el-GR')}
+                        Start: {new Date(session.start_time).toLocaleString('en-GB')}
                       </p>
                       <p className="text-xs text-slate-500">
                         {active
-                          ? "Σε εξέλιξη αυτή τη στιγμή"
-                          : `Λήξη: ${new Date(session.end_time).toLocaleString('el-GR')}`}
+                          ? "Currently in progress"
+                          : `End: ${new Date(session.end_time).toLocaleString('en-GB')}`}
                       </p>
                     </div>
                   </div>

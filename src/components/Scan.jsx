@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react"
 
 const Scan = () => {
-  const [status, setStatus] = useState("loading") // loading | started | stopped | error
+  const [status, setStatus] = useState("loading")
   const hasFired = useRef(false)
 
   useEffect(() => {
@@ -12,7 +12,7 @@ const Scan = () => {
       try {
         const res = await fetch('http://100.91.121.31:3000/api/scan', { method: 'POST' })
         const data = await res.json()
-        setStatus(data.status) // "started" ή "stopped"
+        setStatus(data.status)
       } catch (err) {
         setStatus("error")
       }
@@ -23,22 +23,22 @@ const Scan = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-950">
       {status === "loading" && (
-        <p className="text-xl text-slate-400">Φόρτωση...</p>
+        <p className="text-xl text-slate-400">Loading...</p>
       )}
       {status === "started" && (
         <div className="text-center">
           <div className="text-6xl mb-4">✅</div>
-          <p className="text-2xl font-bold text-emerald-400">Ξεκίνησε το διάβασμα!</p>
+          <p className="text-2xl font-bold text-emerald-400">Study session started!</p>
         </div>
       )}
       {status === "stopped" && (
         <div className="text-center">
           <div className="text-6xl mb-4">🛑</div>
-          <p className="text-2xl font-bold text-red-400">Τελείωσε το διάβασμα!</p>
+          <p className="text-2xl font-bold text-red-400">Study session ended!</p>
         </div>
       )}
       {status === "error" && (
-        <p className="text-xl text-red-400">Κάτι πήγε στραβά</p>
+        <p className="text-xl text-red-400">Something went wrong</p>
       )}
     </div>
   )
