@@ -1,0 +1,55 @@
+const dayKey = (dateStr) => dateStr.slice(0, 10)
+
+const todayKey = () =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
+
+export const formatHoursMinutes = (rawMinutes) => {
+  const totalMinutes = Math.round(rawMinutes)
+  const h = Math.floor(totalMinutes / 60)
+  const m = totalMinutes % 60
+  if (h === 0) return `${m}m`
+  return `${h}h ${m}m`
+}
+
+export const formatDuration = (start, end) => {
+  if (!end) return null
+  const totalSeconds = Math.max(0, Math.round((new Date(end) - new Date(start)) / 1000))
+  const h = Math.floor(totalSeconds / 3600)
+  const m = Math.floor((totalSeconds % 3600) / 60)
+  const s = totalSeconds % 60
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+export const computeStats = (dailyStats) => {
+  const minutesByDay = new Map(dailyStats.map(s => [dayKey(s.day), Number(s.total_minutes)]))
+  const today = todayKey()
+
+  const todayMinutes = minutesByDay.get(today) || 0
+
+  let weeklyTotal = 0
+  let activeDays = 0
+  const cursor = new Date(`${today}T00:00:00Z`)
+  for (let i = 0; i < 7; i++) {
+    const key = cursor.toISOString().slice(0, 10)
+    const minutes = minutesByDay.get(key) || 0
+    if (minutes > 0) {
+      weeklyTotal += minutes
+      activeDays++
+    }
+    cursor.setUTCDate(cursor.getUTCDate() - 1)
+  }
+  const average = activeDays > 0 ? weeklyTotal / activeDays : 0
+
+  let streak = 0
+  const streakCursor = new Date(`${today}T00:00:00Z`)
+  if (!minutesByDay.has(today)) streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
+  while (true) {
+    const key = streakCursor.toISOString().slice(0, 10)
+    if ((minutesByDay.get(key) || 0) > 0) {
+      streak++
+      streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
+    } else break
+  }
+
+  return { todayMinutes, weeklyTotal, activeDays, average, streak }
+}
