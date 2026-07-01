@@ -134,7 +134,7 @@ const Dashboard = () => {
               📊
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-100">NFC Study Tracker</h1>
+              <h1 className="text-xl font-bold text-slate-100">TapStudy</h1>
               <p className="text-sm text-slate-400">Track your study sessions</p>
             </div>
           </div>
