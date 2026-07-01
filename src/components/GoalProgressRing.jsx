@@ -13,28 +13,28 @@ const GoalProgressRing = ({ current, goal, metMinimum, label }) => {
           🎯
         </span>
       </div>
-      <div className="flex items-center gap-4">
-        <div className="relative shrink-0" style={{ width: 64, height: 64 }}>
+      <div className="flex-1 flex flex-col items-center justify-center text-center">
+        <div className="relative shrink-0" style={{ width: 88, height: 88 }}>
           <RadialBarChart
-            width={64}
-            height={64}
+            width={88}
+            height={88}
             cx="50%"
             cy="50%"
             innerRadius="70%"
             outerRadius="100%"
-            barSize={8}
+            barSize={10}
             data={data}
             startAngle={90}
             endAngle={-270}
           >
             <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-            <RadialBar dataKey="value" background={{ fill: '#263248' }} cornerRadius={8} />
+            <RadialBar dataKey="value" background={{ fill: '#263248' }} cornerRadius={10} />
           </RadialBarChart>
           <div className="absolute inset-0 flex items-center justify-center">
             <span className="text-sm font-bold text-slate-100">{Math.round(pct)}%</span>
           </div>
         </div>
-        <p className="text-xs text-slate-500">{label}</p>
+        <p className="text-xs text-slate-500 mt-2 whitespace-nowrap">{label}</p>
       </div>
     </div>
   )

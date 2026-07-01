@@ -79,15 +79,17 @@ const computeStats = (dailyStats) => {
 }
 
 const StatCard = ({ label, value, sublabel, icon, iconClass }) => (
-  <div className="glow-card h-full bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5 transition-transform duration-300 hover:-translate-y-1">
+  <div className="glow-card h-full bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5 flex flex-col transition-transform duration-300 hover:-translate-y-1">
     <div className="flex items-center justify-between mb-4">
       <span className="text-sm text-slate-400">{label}</span>
       <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconClass}`}>
         {icon}
       </span>
     </div>
-    <p className="text-2xl font-bold text-slate-100">{value}</p>
-    <p className="text-xs text-slate-500 mt-1">{sublabel}</p>
+    <div className="mt-auto">
+      <p className="text-2xl font-bold text-slate-100">{value}</p>
+      <p className="text-xs text-slate-500 mt-1">{sublabel}</p>
+    </div>
   </div>
 )
 
@@ -156,10 +158,10 @@ const Dashboard = () => {
   const metMinimum = todayMinutes >= dailyMinimumMinutes
 
   return (
-    <div className="relative z-0 min-h-screen bg-slate-950 p-6">
+    <div className="relative z-0 min-h-screen bg-slate-950 p-6 flex flex-col justify-center">
       <GradientBackground />
       <motion.div
-        className="max-w-7xl mx-auto space-y-6"
+        className="max-w-[96rem] mx-auto space-y-6 w-full"
         variants={stagger(0.15)}
         initial="hidden"
         animate="visible"
@@ -192,8 +194,8 @@ const Dashboard = () => {
 
         <motion.div variants={stagger(0.15)} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           <motion.div variants={stagger(0.12)} ref={leftColRef} className="lg:col-span-2 space-y-6">
-            <motion.div variants={stagger(0.07)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <motion.div variants={fadeLeft} className="sm:col-span-2 lg:col-span-2">
+            <motion.div variants={stagger(0.07)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <motion.div variants={fadeLeft}>
                 <GoalProgressRing
                   current={todayMinutes}
                   goal={dailyGoalMinutes}
