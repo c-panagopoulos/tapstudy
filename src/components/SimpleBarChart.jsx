@@ -9,12 +9,16 @@ const SimpleBarChart = (props) => {
   return (
     <ResponsiveContainer width="100%" height={300}>
       <BarChart data={props.data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="day" tickFormatter={formatDate} />
-        <YAxis label={{ value: 'Λεπτά', angle: -90, position: 'insideLeft' }} />
-        <Tooltip labelFormatter={formatDate} />
-        <Legend />
-        <Bar dataKey="total_minutes" name="Λεπτά διαβάσματος" fill="#8884d8" radius={[10, 10, 0, 0]} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#263248" />
+        <XAxis dataKey="day" tickFormatter={formatDate} stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 12 }} />
+        <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 12 }} label={{ value: 'Λεπτά', angle: -90, position: 'insideLeft', fill: '#94a3b8' }} />
+        <Tooltip
+          labelFormatter={formatDate}
+          contentStyle={{ background: '#131c2e', border: '1px solid #263248', borderRadius: 8, color: '#e6ebf5' }}
+          labelStyle={{ color: '#94a3b8' }}
+        />
+        <Legend wrapperStyle={{ color: '#94a3b8', fontSize: 12 }} />
+        <Bar dataKey="total_minutes" name="Λεπτά διαβάσματος" fill="#6366f1" radius={[10, 10, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   )

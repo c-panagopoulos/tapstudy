@@ -21,24 +21,24 @@ const Scan = () => {
   }, [])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="min-h-screen flex items-center justify-center bg-slate-950">
       {status === "loading" && (
-        <p className="text-xl text-gray-500">Φόρτωση...</p>
+        <p className="text-xl text-slate-400">Φόρτωση...</p>
       )}
       {status === "started" && (
         <div className="text-center">
           <div className="text-6xl mb-4">✅</div>
-          <p className="text-2xl font-bold text-green-600">Ξεκίνησε το διάβασμα!</p>
+          <p className="text-2xl font-bold text-emerald-400">Ξεκίνησε το διάβασμα!</p>
         </div>
       )}
       {status === "stopped" && (
         <div className="text-center">
           <div className="text-6xl mb-4">🛑</div>
-          <p className="text-2xl font-bold text-red-600">Τελείωσε το διάβασμα!</p>
+          <p className="text-2xl font-bold text-red-400">Τελείωσε το διάβασμα!</p>
         </div>
       )}
       {status === "error" && (
-        <p className="text-xl text-red-500">Κάτι πήγε στραβά</p>
+        <p className="text-xl text-red-400">Κάτι πήγε στραβά</p>
       )}
     </div>
   )

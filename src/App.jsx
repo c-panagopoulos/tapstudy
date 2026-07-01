@@ -1,9 +1,79 @@
 import { useState, useEffect } from "react"
-import { Routes, Route } from "react-router-dom"
+import { Routes, Route, Link } from "react-router-dom"
 import SimpleBarChart from "./components/SimpleBarChart"
 import Scan from "./components/Scan"
 
+const dayKey = (dateStr) =>
+  new Date(dateStr).toLocaleDateString('en-CA', { timeZone: 'UTC' })
 
+const todayKey = () =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
+
+const formatDuration = (start, end) => {
+  if (!end) return null
+  const totalSeconds = Math.max(0, Math.round((new Date(end) - new Date(start)) / 1000))
+  const m = Math.floor(totalSeconds / 60)
+  const s = totalSeconds % 60
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+}
+
+const computeStats = (dailyStats) => {
+  const minutesByDay = new Map(dailyStats.map(s => [dayKey(s.day), Number(s.total_minutes)]))
+  const today = todayKey()
+
+  const todayMinutes = minutesByDay.get(today) || 0
+
+  let weeklyTotal = 0
+  let activeDays = 0
+  const cursor = new Date(`${today}T00:00:00Z`)
+  for (let i = 0; i < 7; i++) {
+    const key = cursor.toISOString().slice(0, 10)
+    const minutes = minutesByDay.get(key) || 0
+    if (minutes > 0) {
+      weeklyTotal += minutes
+      activeDays++
+    }
+    cursor.setUTCDate(cursor.getUTCDate() - 1)
+  }
+  const average = activeDays > 0 ? Math.round(weeklyTotal / activeDays) : 0
+
+  let streak = 0
+  const streakCursor = new Date(`${today}T00:00:00Z`)
+  if (!minutesByDay.has(today)) streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
+  while (true) {
+    const key = streakCursor.toISOString().slice(0, 10)
+    if ((minutesByDay.get(key) || 0) > 0) {
+      streak++
+      streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
+    } else break
+  }
+
+  return { todayMinutes, weeklyTotal, activeDays, average, streak }
+}
+
+const StatCard = ({ label, value, sublabel, icon, iconClass }) => (
+  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+    <div className="flex items-center justify-between mb-4">
+      <span className="text-sm text-slate-400">{label}</span>
+      <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconClass}`}>
+        {icon}
+      </span>
+    </div>
+    <p className="text-2xl font-bold text-slate-100">{value}</p>
+    <p className="text-xs text-slate-500 mt-1">{sublabel}</p>
+  </div>
+)
+
+const StatusBadge = ({ active }) => (
+  <span
+    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${
+      active ? "bg-emerald-400/10 text-emerald-400" : "bg-slate-400/10 text-slate-400"
+    }`}
+  >
+    <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-emerald-400" : "bg-slate-400"}`} />
+    {active ? "Σε εξέλιξη" : "Ολοκληρώθηκε"}
+  </span>
+)
 
 const Dashboard = () => {
   const [sessions, setSessions] = useState([])
@@ -29,34 +99,109 @@ const Dashboard = () => {
     fetchDaily()
   }, [])
 
-  return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <h1 className="text-2xl font-bold text-gray-800">NFC Study Tracker</h1>
+  const { todayMinutes, weeklyTotal, activeDays, average, streak } = computeStats(dailyStats)
 
-        <div className="bg-white rounded-xl shadow p-4">
-          <h2 className="text-lg font-semibold text-gray-700 mb-2">
+  return (
+    <div className="min-h-screen bg-slate-950 p-6">
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-indigo-500 flex items-center justify-center text-lg">
+              📊
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-100">NFC Study Tracker</h1>
+              <p className="text-sm text-slate-400">Παρακολούθηση συνεδριών διαβάσματος</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <a
+              href="#sessions"
+              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 hover:border-indigo-500 transition-colors"
+            >
+              Ιστορικό
+            </a>
+            <Link
+              to="/scan"
+              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-indigo-500 text-white hover:bg-indigo-400 transition-colors"
+            >
+              + Νέο Session
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Σήμερα"
+            value={`${todayMinutes}'`}
+            sublabel="Λεπτά διαβάσματος"
+            icon="📖"
+            iconClass="bg-indigo-500/10"
+          />
+          <StatCard
+            label="Σύνολο εβδομάδας"
+            value={`${weeklyTotal}'`}
+            sublabel={`${activeDays} ενεργές ημέρες`}
+            icon="Σ"
+            iconClass="bg-emerald-400/10 text-emerald-400"
+          />
+          <StatCard
+            label="Μέσος όρος / ημέρα"
+            value={`${average}'`}
+            sublabel="ανά ενεργή ημέρα"
+            icon="〜"
+            iconClass="bg-amber-400/10 text-amber-400"
+          />
+          <StatCard
+            label="Σερί"
+            value={streak}
+            sublabel="συνεχόμενες ημέρες"
+            icon="🔥"
+            iconClass="bg-orange-400/10"
+          />
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h2 className="text-base font-semibold text-slate-100 mb-1">
             Λεπτά διαβάσματος ανά ημέρα
           </h2>
+          <p className="text-xs text-slate-500 mb-2">Τελευταίες 7 ημέρες</p>
           <SimpleBarChart data={dailyStats} />
         </div>
 
-        <div className="bg-white rounded-xl shadow p-4">
-          <h2 className="text-lg font-semibold text-gray-700 mb-2">
-            Sessions
-          </h2>
-          <div className="space-y-2">
-            {sessions.map(session => (
-              <div
-                key={session.id}
-                className="flex justify-between items-center border-b border-gray-100 py-2 text-sm text-gray-600"
-              >
-                <span>Start: {new Date(session.start_time).toLocaleString('el-GR')}</span>
-                <span className={session.end_time ? "text-gray-500" : "text-green-600 font-medium"}>
-                  {session.end_time ? new Date(session.end_time).toLocaleString('el-GR') : "Σε εξέλιξη..."}
-                </span>
-              </div>
-            ))}
+        <div id="sessions" className="bg-slate-900 border border-slate-800 rounded-2xl p-5 scroll-mt-6">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-base font-semibold text-slate-100">Sessions</h2>
+            <span className="text-xs text-slate-500">{sessions.length} συνολικά</span>
+          </div>
+          <div className="divide-y divide-slate-800">
+            {sessions.map(session => {
+              const active = !session.end_time
+              const duration = formatDuration(session.start_time, session.end_time)
+              return (
+                <div key={session.id} className="flex items-center justify-between py-3">
+                  <div className="flex items-center gap-3">
+                    <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm ${active ? "bg-emerald-400/10" : "bg-slate-800"}`}>
+                      🕐
+                    </span>
+                    <div>
+                      <p className="text-sm text-slate-100">
+                        Έναρξη: {new Date(session.start_time).toLocaleString('el-GR')}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {active
+                          ? "Σε εξέλιξη αυτή τη στιγμή"
+                          : `Λήξη: ${new Date(session.end_time).toLocaleString('el-GR')}`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm text-slate-400 font-mono">{duration || "–"}</span>
+                    <StatusBadge active={active} />
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
       </div>
