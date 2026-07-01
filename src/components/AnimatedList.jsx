@@ -105,10 +105,10 @@ const AnimatedList = ({
   }, [selectedIndex, keyboardNav])
 
   return (
-    <div className={`relative w-full ${className}`}>
+    <div className={`relative w-full h-full ${className}`}>
       <div
         ref={listRef}
-        className={`max-h-[400px] overflow-y-auto ${
+        className={`h-full overflow-y-auto ${
           displayScrollbar
             ? '[&::-webkit-scrollbar]:w-[8px] [&::-webkit-scrollbar-track]:bg-slate-900 [&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-[4px]'
             : 'scrollbar-hide'
