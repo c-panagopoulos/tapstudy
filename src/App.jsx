@@ -3,6 +3,7 @@ import { Routes, Route, Link } from "react-router-dom"
 import SimpleBarChart from "./components/SimpleBarChart"
 import GoalProgressRing from "./components/GoalProgressRing"
 import AnimatedList from "./components/AnimatedList"
+import GradientBackground from "./components/GradientBackground"
 import Scan from "./components/Scan"
 
 const dayKey = (dateStr) => dateStr.slice(0, 10)
@@ -62,7 +63,7 @@ const computeStats = (dailyStats) => {
 }
 
 const StatCard = ({ label, value, sublabel, icon, iconClass }) => (
-  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+  <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
     <div className="flex items-center justify-between mb-4">
       <span className="text-sm text-slate-400">{label}</span>
       <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconClass}`}>
@@ -127,7 +128,8 @@ const Dashboard = () => {
   const metMinimum = todayMinutes >= dailyMinimumMinutes
 
   return (
-    <div className="min-h-screen bg-slate-950 p-6">
+    <div className="relative z-0 min-h-screen bg-slate-950 p-6">
+      <GradientBackground />
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -142,7 +144,7 @@ const Dashboard = () => {
           <div className="flex items-center gap-3">
             <a
               href="#sessions"
-              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 hover:border-blue-500 transition-colors"
+              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 text-slate-100 hover:border-blue-500 transition-colors"
             >
               History
             </a>
@@ -192,7 +194,7 @@ const Dashboard = () => {
           />
         </div>
 
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+        <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5">
           <h2 className="text-base font-semibold text-slate-100 mb-1">
             Study time per day
           </h2>
@@ -200,7 +202,7 @@ const Dashboard = () => {
           <SimpleBarChart data={dailyStats} />
         </div>
 
-        <div id="sessions" className="bg-slate-900 border border-slate-800 rounded-2xl p-5 scroll-mt-6">
+        <div id="sessions" className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5 scroll-mt-6">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-base font-semibold text-slate-100">Sessions</h2>
             <span className="text-xs text-slate-500">{sessions.length} total</span>

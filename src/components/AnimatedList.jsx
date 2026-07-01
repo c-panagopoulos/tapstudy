@@ -129,7 +129,7 @@ const AnimatedList = ({
           >
             <div
               className={`rounded-xl px-3 py-1 transition-colors ${
-                selectedIndex === index ? 'bg-slate-800' : ''
+                selectedIndex === index ? 'bg-slate-800/60' : ''
               } ${itemClassName}`}
             >
               {item}
@@ -140,11 +140,11 @@ const AnimatedList = ({
       {showGradients && (
         <>
           <div
-            className="absolute top-0 left-0 right-0 h-[24px] bg-gradient-to-b from-slate-900 to-transparent pointer-events-none transition-opacity duration-300 ease"
+            className="absolute top-0 left-0 right-0 h-[24px] bg-gradient-to-b from-slate-900/70 to-transparent pointer-events-none transition-opacity duration-300 ease"
             style={{ opacity: topGradientOpacity }}
           ></div>
           <div
-            className="absolute bottom-0 left-0 right-0 h-[40px] bg-gradient-to-t from-slate-900 to-transparent pointer-events-none transition-opacity duration-300 ease"
+            className="absolute bottom-0 left-0 right-0 h-[40px] bg-gradient-to-t from-slate-900/70 to-transparent pointer-events-none transition-opacity duration-300 ease"
             style={{ opacity: bottomGradientOpacity }}
           ></div>
         </>

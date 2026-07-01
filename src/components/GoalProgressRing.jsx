@@ -6,7 +6,7 @@ const GoalProgressRing = ({ current, goal, metMinimum, label }) => {
   const data = [{ value: pct, fill: fillColor }]
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col">
+    <div className="bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 rounded-2xl p-5 flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <span className="text-sm text-slate-400">Daily goal</span>
         <span className="w-8 h-8 rounded-lg flex items-center justify-center text-sm bg-blue-500/10">
