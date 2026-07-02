@@ -79,7 +79,7 @@ const Dashboard = () => {
   return (
     <div className="relative z-0 min-h-screen bg-ts-bg p-6 flex flex-col justify-center">
       <motion.div
-        className="max-w-[96rem] mx-auto space-y-6 w-full"
+        className="max-w-6xl mx-auto space-y-6 w-full"
         variants={stagger(0.15)}
         initial="hidden"
         animate="visible"
