@@ -40,6 +40,10 @@ const AnimatedList = ({
     setSelectedIndex(index)
   }, [])
 
+  const handleListMouseLeave = useCallback(() => {
+    setSelectedIndex(-1)
+  }, [])
+
   const handleItemClick = useCallback(
     (item, index) => {
       setSelectedIndex(index)
@@ -114,6 +118,7 @@ const AnimatedList = ({
             : 'scrollbar-hide'
         }`}
         onScroll={handleScroll}
+        onMouseLeave={handleListMouseLeave}
         style={{
           scrollbarWidth: displayScrollbar ? 'thin' : 'none',
           scrollbarColor: 'var(--color-ts-border-strong) var(--color-ts-surface)'
