@@ -11,6 +11,14 @@ export const formatHoursMinutes = (rawMinutes) => {
   return `${h}h ${m}m`
 }
 
+export const formatSessionTime = (start) => {
+  const date = new Date(start)
+  const isToday = date.toDateString() === new Date().toDateString()
+  const time = date.toLocaleTimeString('en-GB')
+  if (isToday) return time
+  return `${date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })} ${time}`
+}
+
 export const formatDuration = (start, end) => {
   if (!end) return null
   const totalSeconds = Math.max(0, Math.round((new Date(end) - new Date(start)) / 1000))

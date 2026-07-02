@@ -9,7 +9,7 @@ import Footer from "./Footer"
 import TapRippleLogo from "./TapRippleLogo"
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
-import { formatHoursMinutes, formatDuration, computeStats } from "../lib/format"
+import { formatHoursMinutes, formatDuration, formatSessionTime, computeStats } from "../lib/format"
 
 const Dashboard = () => {
   const [sessions, setSessions] = useState([])
@@ -190,23 +190,16 @@ const Dashboard = () => {
                   const isLast = index === sessions.length - 1
                   return (
                     <div
-                      className={`flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border'}`}
+                      className={`flex items-center justify-between gap-2 py-2.5 ${isLast ? '' : 'border-b border-ts-border'}`}
                       style={{ borderBottomWidth: isLast ? 0 : '0.5px' }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-ts-success' : 'bg-ts-text-faint'}`}
                         />
-                        <div className="min-w-0">
-                          <p className="text-sm text-ts-text-primary truncate">
-                            Start: {new Date(session.start_time).toLocaleString('en-GB')}
-                          </p>
-                          <p className="text-xs text-ts-text-faint truncate">
-                            {active
-                              ? "Currently in progress"
-                              : `End: ${new Date(session.end_time).toLocaleString('en-GB')}`}
-                          </p>
-                        </div>
+                        <p className="text-sm text-ts-text-primary truncate">
+                          {formatSessionTime(session.start_time)}
+                        </p>
                       </div>
                       <div className="shrink-0">
                         {active ? (
