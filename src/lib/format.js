@@ -28,9 +28,13 @@ export const formatDuration = (start, end) => {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-export const computeStats = (dailyStats) => {
+export const computeStats = (dailyStats, liveMinutesToday = 0) => {
   const minutesByDay = new Map(dailyStats.map(s => [dayKey(s.day), Number(s.total_minutes)]))
   const today = todayKey()
+
+  if (liveMinutesToday > 0) {
+    minutesByDay.set(today, (minutesByDay.get(today) || 0) + liveMinutesToday)
+  }
 
   const todayMinutes = minutesByDay.get(today) || 0
 

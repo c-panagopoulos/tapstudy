@@ -61,10 +61,18 @@ const Dashboard = () => {
     fetchSettings()
   }, [])
 
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const activeSession = sessions.find(session => !session.end_time)
+  const isLive = !!activeSession
+
   // Mirror the same "is a session running" signal that already drives the
   // Sessions list and the Today stat card into the logo, instead of
   // tracking session state separately.
-  const isLive = sessions.some(session => !session.end_time)
   const [prevIsLive, setPrevIsLive] = useState(isLive)
   const [collapsing, setCollapsing] = useState(false)
   if (isLive !== prevIsLive) {
@@ -73,7 +81,15 @@ const Dashboard = () => {
   }
   const logoStatus = collapsing ? "collapsing" : (isLive ? "live" : "idle")
 
-  const { todayMinutes, weeklyTotal, activeDays, average, streak } = computeStats(dailyStats)
+  // Stats update on the same interval as the sessions/dailyStats polling
+  // above (every 5s) — the daily-stats endpoint only counts finished
+  // sessions, so an in-progress session's elapsed time is added in here to
+  // keep Today/Weekly total/Streak/Daily goal moving while it's running.
+  const liveMinutesToday = activeSession
+    ? (now - new Date(activeSession.start_time).getTime()) / 60000
+    : 0
+
+  const { todayMinutes, weeklyTotal, activeDays, average, streak } = computeStats(dailyStats, liveMinutesToday)
   const metMinimum = todayMinutes >= dailyMinimumMinutes
 
   return (
