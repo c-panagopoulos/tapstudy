@@ -5,6 +5,28 @@ const formatDate = (dateStr) => {
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
 }
 
+const ChartTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null
+  return (
+    <div
+      style={{
+        background: 'var(--color-ts-surface)',
+        border: '0.5px solid var(--color-ts-border-strong)',
+        borderRadius: 8,
+        padding: '8px 12px',
+        fontSize: 12
+      }}
+    >
+      <p style={{ color: 'var(--color-ts-text-muted)', margin: 0, marginBottom: 4 }}>
+        {formatDate(label)}
+      </p>
+      <p style={{ color: 'var(--color-ts-text-primary)', margin: 0 }}>
+        Hours studied: <span style={{ color: 'var(--color-ts-accent)' }}>{payload[0].value.toFixed(1)}</span>
+      </p>
+    </div>
+  )
+}
+
 const SimpleBarChart = (props) => {
   const data = props.data.map(entry => ({
     ...entry,
@@ -27,15 +49,8 @@ const SimpleBarChart = (props) => {
           label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: 'var(--color-ts-text-faint)' }}
         />
         <Tooltip
-          labelFormatter={formatDate}
           cursor={{ fill: 'rgba(232, 147, 95, 0.08)' }}
-          contentStyle={{
-            background: 'var(--color-ts-surface)',
-            border: '1px solid var(--color-ts-border)',
-            borderRadius: 8,
-            color: 'var(--color-ts-text-primary)'
-          }}
-          labelStyle={{ color: 'var(--color-ts-text-faint)' }}
+          content={<ChartTooltip />}
         />
         <Bar dataKey="total_hours" name="Hours studied" fill="var(--color-ts-accent)" radius={[6, 6, 0, 0]}>
           {data.map((entry, index) => (
