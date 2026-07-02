@@ -64,7 +64,7 @@ const Scan = () => {
 
     const doScan = async () => {
       try {
-        const res = await fetch('http://100.91.121.31:3000/api/scan', { method: 'POST' })
+        const res = await fetch('/api/scan', { method: 'POST' })
         const data = await res.json()
         setStatus(data.status)
       } catch (err) {

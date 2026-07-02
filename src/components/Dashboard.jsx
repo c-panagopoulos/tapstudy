@@ -33,7 +33,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     const fetchSessions = async () => {
-      const res = await fetch('http://localhost:3000/api/sessions')
+      const res = await fetch('/api/sessions')
       const data = await res.json()
       setSessions(data)
     }
@@ -44,7 +44,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     const fetchDaily = async () => {
-      const res = await fetch('http://localhost:3000/api/stats/daily')
+      const res = await fetch('/api/stats/daily')
       const data = await res.json()
       setDailyStats(data)
     }
@@ -55,7 +55,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     const fetchSettings = async () => {
-      const res = await fetch('http://localhost:3000/api/settings')
+      const res = await fetch('/api/settings')
       const data = await res.json()
       setDailyGoalMinutes(data.dailyGoalMinutes)
       setDailyMinimumMinutes(data.dailyMinimumMinutes)

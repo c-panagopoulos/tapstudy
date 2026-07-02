@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 import pool from "./db.js";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const app = express();
 const port = 3000;
