@@ -4,10 +4,10 @@ import { motion } from "motion/react"
 import SimpleBarChart from "./SimpleBarChart"
 import GoalProgressRing from "./GoalProgressRing"
 import AnimatedList from "./AnimatedList"
-import GradientBackground from "./GradientBackground"
 import StatCard from "./StatCard"
-import StatusBadge from "./StatusBadge"
 import Footer from "./Footer"
+import TapRippleLogo from "./TapRippleLogo"
+import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
 import { formatHoursMinutes, formatDuration, computeStats } from "../lib/format"
 
@@ -61,12 +61,23 @@ const Dashboard = () => {
     fetchSettings()
   }, [])
 
+  // Mirror the same "is a session running" signal that already drives the
+  // Sessions list and the Today stat card into the logo, instead of
+  // tracking session state separately.
+  const isLive = sessions.some(session => !session.end_time)
+  const [prevIsLive, setPrevIsLive] = useState(isLive)
+  const [collapsing, setCollapsing] = useState(false)
+  if (isLive !== prevIsLive) {
+    setPrevIsLive(isLive)
+    if (prevIsLive && !isLive) setCollapsing(true)
+  }
+  const logoStatus = collapsing ? "collapsing" : (isLive ? "live" : "idle")
+
   const { todayMinutes, weeklyTotal, activeDays, average, streak } = computeStats(dailyStats)
   const metMinimum = todayMinutes >= dailyMinimumMinutes
 
   return (
-    <div className="relative z-0 min-h-screen bg-slate-950 p-6 flex flex-col justify-center">
-      <GradientBackground />
+    <div className="relative z-0 min-h-screen bg-ts-bg p-6 flex flex-col justify-center">
       <motion.div
         className="max-w-[96rem] mx-auto space-y-6 w-full"
         variants={stagger(0.15)}
@@ -75,26 +86,27 @@ const Dashboard = () => {
       >
         <motion.div variants={fadeUp} className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-blue-500 flex items-center justify-center text-lg">
-              📊
-            </div>
+            <TapRippleLogo
+              status={logoStatus}
+              onCollapseEnd={() => setCollapsing(false)}
+            />
             <div>
-              <h1 className="text-xl font-bold text-slate-100">TapStudy</h1>
-              <p className="text-sm text-slate-400">Track your study sessions</p>
+              <h1 className="text-base font-medium text-ts-text-primary">tapstudy</h1>
+              <p className="text-xs text-ts-text-muted">track your study sessions</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <a
               href="#sessions"
-              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-slate-900/60 backdrop-blur-xl border border-slate-800/60 text-slate-100 hover:border-blue-500 transition-colors"
+              className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg border border-ts-border-strong text-ts-text-secondary hover:border-ts-accent transition-colors"
             >
               History
             </a>
             <Link
               to="/scan"
-              className="text-sm font-semibold px-4 py-2.5 rounded-xl bg-blue-500 text-white hover:bg-blue-400 transition-colors"
+              className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity"
             >
-              + New Session
+              + New session
             </Link>
           </div>
         </motion.div>
@@ -115,8 +127,7 @@ const Dashboard = () => {
                   label="Today"
                   value={formatHoursMinutes(todayMinutes)}
                   sublabel="Time studied"
-                  icon="📖"
-                  iconClass="bg-blue-500/10"
+                  icon={IconClock}
                 />
               </motion.div>
               <motion.div variants={fadeLeft}>
@@ -124,17 +135,15 @@ const Dashboard = () => {
                   label="Weekly total"
                   value={formatHoursMinutes(weeklyTotal)}
                   sublabel={`${activeDays} active days`}
-                  icon="Σ"
-                  iconClass="bg-emerald-400/10 text-emerald-400"
+                  icon={IconCalendarWeek}
                 />
               </motion.div>
               <motion.div variants={fadeLeft}>
                 <StatCard
-                  label="Average / day"
+                  label="Average/day"
                   value={formatHoursMinutes(average)}
                   sublabel="per active day"
-                  icon="〜"
-                  iconClass="bg-amber-400/10 text-amber-400"
+                  icon={IconChartLine}
                 />
               </motion.div>
               <motion.div variants={fadeLeft}>
@@ -142,8 +151,8 @@ const Dashboard = () => {
                   label="Streak"
                   value={streak}
                   sublabel="day streak"
-                  icon="🔥"
-                  iconClass="bg-orange-400/10"
+                  icon={IconFlame}
+                  accent
                 />
               </motion.div>
             </motion.div>
@@ -151,12 +160,12 @@ const Dashboard = () => {
             <motion.div
               variants={fadeUp}
               whileHover={{ y: -4 }}
-              className="glow-card bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5"
+              className="bg-ts-surface border border-ts-border rounded-2xl p-5"
             >
-              <h2 className="text-base font-semibold text-slate-100 mb-1">
+              <h2 className="text-base font-semibold text-ts-text-primary mb-1">
                 Study time per day
               </h2>
-              <p className="text-xs text-slate-500 mb-2">Last 7 days</p>
+              <p className="text-xs text-ts-text-faint mb-2">Last 7 days</p>
               <SimpleBarChart data={dailyStats} />
             </motion.div>
           </motion.div>
@@ -165,39 +174,54 @@ const Dashboard = () => {
             variants={fadeUp}
             whileHover={{ y: -4 }}
             id="sessions"
-            className="glow-card lg:col-span-1 bg-slate-900/60 backdrop-blur-xl rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
+            className="lg:col-span-1 bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
             style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
           >
             <div className="flex items-center justify-between mb-2 shrink-0">
-              <h2 className="text-base font-semibold text-slate-100">Sessions</h2>
-              <span className="text-xs text-slate-500">{sessions.length} total</span>
+              <h2 className="text-base font-semibold text-ts-text-primary">Sessions</h2>
+              <span className="text-xs text-ts-text-faint">{sessions.length} total</span>
             </div>
             <div className="flex-1 min-h-0">
               <AnimatedList
                 className="h-full"
-                items={sessions.map(session => {
+                items={sessions.map((session, index) => {
                   const active = !session.end_time
                   const duration = formatDuration(session.start_time, session.end_time)
+                  const isLast = index === sessions.length - 1
                   return (
-                    <div className="flex items-center justify-between gap-2 py-3">
+                    <div
+                      className={`flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border'}`}
+                      style={{ borderBottomWidth: isLast ? 0 : '0.5px' }}
+                    >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm shrink-0 ${active ? "bg-emerald-400/10" : "bg-slate-800"}`}>
-                          🕐
-                        </span>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-ts-success' : 'bg-ts-text-faint'}`}
+                        />
                         <div className="min-w-0">
-                          <p className="text-sm text-slate-100 truncate">
+                          <p className="text-sm text-ts-text-primary truncate">
                             Start: {new Date(session.start_time).toLocaleString('en-GB')}
                           </p>
-                          <p className="text-xs text-slate-500 truncate">
+                          <p className="text-xs text-ts-text-faint truncate">
                             {active
                               ? "Currently in progress"
                               : `End: ${new Date(session.end_time).toLocaleString('en-GB')}`}
                           </p>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="text-xs text-slate-400 font-mono">{duration || "–"}</span>
-                        <StatusBadge active={active} />
+                      <div className="shrink-0">
+                        {active ? (
+                          <span
+                            className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                            style={{
+                              background: 'color-mix(in srgb, var(--color-ts-success) 15%, transparent)',
+                              color: 'var(--color-ts-success)'
+                            }}
+                          >
+                            live
+                          </span>
+                        ) : (
+                          <span className="text-xs text-ts-text-muted font-mono">{duration || "–"}</span>
+                        )}
                       </div>
                     </div>
                   )

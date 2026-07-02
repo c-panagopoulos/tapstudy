@@ -1,4 +1,4 @@
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 const formatDate = (dateStr) => {
   const date = new Date(dateStr)
@@ -14,17 +14,34 @@ const SimpleBarChart = (props) => {
   return (
     <ResponsiveContainer width="100%" height={300}>
       <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#263248" />
-        <XAxis dataKey="day" tickFormatter={formatDate} stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 12 }} />
-        <YAxis stroke="#94a3b8" tick={{ fill: '#94a3b8', fontSize: 12 }} label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: '#94a3b8' }} />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ts-border)" />
+        <XAxis
+          dataKey="day"
+          tickFormatter={formatDate}
+          stroke="var(--color-ts-border-strong)"
+          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 9.5 }}
+        />
+        <YAxis
+          stroke="var(--color-ts-border-strong)"
+          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 9.5 }}
+          label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: 'var(--color-ts-text-faint)' }}
+        />
         <Tooltip
           labelFormatter={formatDate}
-          cursor={{ fill: 'rgba(59, 130, 246, 0.08)' }}
-          contentStyle={{ background: '#131c2e', border: '1px solid #263248', borderRadius: 8, color: '#e6ebf5' }}
-          labelStyle={{ color: '#94a3b8' }}
+          cursor={{ fill: 'rgba(232, 147, 95, 0.08)' }}
+          contentStyle={{
+            background: 'var(--color-ts-surface)',
+            border: '1px solid var(--color-ts-border)',
+            borderRadius: 8,
+            color: 'var(--color-ts-text-primary)'
+          }}
+          labelStyle={{ color: 'var(--color-ts-text-faint)' }}
         />
-        <Legend wrapperStyle={{ color: '#94a3b8', fontSize: 12 }} />
-        <Bar dataKey="total_hours" name="Hours studied" fill="#3b82f6" radius={[10, 10, 0, 0]} />
+        <Bar dataKey="total_hours" name="Hours studied" fill="var(--color-ts-accent)" radius={[6, 6, 0, 0]}>
+          {data.map((entry, index) => (
+            <Cell key={entry.day} fillOpacity={index === data.length - 1 ? 1 : 0.85} />
+          ))}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   )

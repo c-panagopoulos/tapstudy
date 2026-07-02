@@ -23,14 +23,14 @@ const stack = [
 const Footer = () => (
   <motion.div
     variants={fadeUp}
-    className="glow-card flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-slate-900/60 backdrop-blur-xl p-4 px-5"
+    className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-ts-border pt-4"
   >
     <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
-      <span className="text-xs text-slate-500 mr-1">Running locally</span>
+      <span className="text-[11px] text-ts-text-faint mr-1">Running locally</span>
       {stack.map(({ label, icon }) => (
         <span
           key={label}
-          className="flex items-center gap-1.5 text-xs text-slate-400 bg-slate-800/60 rounded-full px-2.5 py-1"
+          className="flex items-center gap-1.5 text-[11px] text-ts-text-muted bg-ts-surface rounded-full px-2.5 py-1"
         >
           <span>{icon}</span>
           {label}
@@ -43,7 +43,7 @@ const Footer = () => (
         target="_blank"
         rel="noopener noreferrer"
         aria-label="GitHub"
-        className="text-slate-400 hover:text-blue-400 transition-colors"
+        className="text-ts-text-faint hover:text-ts-accent transition-colors"
       >
         <GitHubIcon />
       </a>
@@ -52,7 +52,7 @@ const Footer = () => (
         target="_blank"
         rel="noopener noreferrer"
         aria-label="LinkedIn"
-        className="text-slate-400 hover:text-blue-400 transition-colors"
+        className="text-ts-text-faint hover:text-ts-accent transition-colors"
       >
         <LinkedInIcon />
       </a>
