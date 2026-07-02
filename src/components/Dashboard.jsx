@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import { motion } from "motion/react"
+import NumberFlow from "@number-flow/react"
 import SimpleBarChart from "./SimpleBarChart"
 import GoalProgressRing from "./GoalProgressRing"
 import AnimatedList from "./AnimatedList"
+import AnimatedDuration from "./AnimatedDuration"
 import StatCard from "./StatCard"
 import Footer from "./Footer"
 import TapRippleLogo from "./TapRippleLogo"
@@ -141,7 +143,7 @@ const Dashboard = () => {
               <motion.div variants={fadeLeft}>
                 <StatCard
                   label="Today"
-                  value={formatHoursMinutes(todayMinutes)}
+                  value={<AnimatedDuration minutes={todayMinutes} />}
                   sublabel="Time studied"
                   icon={IconClock}
                 />
@@ -149,7 +151,7 @@ const Dashboard = () => {
               <motion.div variants={fadeLeft}>
                 <StatCard
                   label="Weekly total"
-                  value={formatHoursMinutes(weeklyTotal)}
+                  value={<AnimatedDuration minutes={weeklyTotal} />}
                   sublabel={`${activeDays} active days`}
                   icon={IconCalendarWeek}
                 />
@@ -157,7 +159,7 @@ const Dashboard = () => {
               <motion.div variants={fadeLeft}>
                 <StatCard
                   label="Average/day"
-                  value={formatHoursMinutes(average)}
+                  value={<AnimatedDuration minutes={average} />}
                   sublabel="per active day"
                   icon={IconChartLine}
                 />
@@ -165,7 +167,7 @@ const Dashboard = () => {
               <motion.div variants={fadeLeft}>
                 <StatCard
                   label="Streak"
-                  value={streak}
+                  value={<NumberFlow value={streak} />}
                   sublabel="day streak"
                   icon={IconFlame}
                   accent
@@ -195,7 +197,9 @@ const Dashboard = () => {
           >
             <div className="flex items-center justify-between mb-2 shrink-0">
               <h2 className="text-base font-semibold text-ts-text-primary">Sessions</h2>
-              <span className="text-xs text-ts-text-faint">{sessions.length} total</span>
+              <span className="text-xs text-ts-text-faint">
+                <NumberFlow value={sessions.length} suffix=" total" />
+              </span>
             </div>
             <div className="flex-1 min-h-0">
               <AnimatedList

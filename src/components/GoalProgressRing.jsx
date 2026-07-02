@@ -1,4 +1,5 @@
 import { RadialBarChart, RadialBar, PolarAngleAxis } from 'recharts'
+import NumberFlow from '@number-flow/react'
 import { IconTargetArrow } from './icons'
 
 const GoalProgressRing = ({ current, goal, label }) => {
@@ -29,7 +30,9 @@ const GoalProgressRing = ({ current, goal, label }) => {
             <RadialBar dataKey="value" background={{ fill: 'var(--color-ts-border-strong)' }} cornerRadius={10} />
           </RadialBarChart>
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-sm font-medium text-ts-text-primary">{Math.round(pct)}%</span>
+            <span className="text-sm font-medium text-ts-text-primary">
+              <NumberFlow value={Math.round(pct)} suffix="%" />
+            </span>
           </div>
         </div>
         <p className="text-[11px] text-ts-text-faint mt-2 whitespace-nowrap">{label}</p>
