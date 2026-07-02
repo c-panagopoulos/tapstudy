@@ -1,5 +1,26 @@
 # TapStudy
 
+## Running with Docker
+
+Everything (frontend, backend, Postgres) runs in a single container.
+
+```bash
+cp .env.example .env   # optional, defaults work out of the box
+docker compose up -d --build
+```
+
+The app is served on `http://<host>:8080` (override with `HOST_PORT` in `.env`).
+Database data persists in the `tapstudy_pgdata` named volume across restarts.
+
+To move the built image to another machine (e.g. a homelab server) without
+rebuilding there:
+
+```bash
+docker save tapstudy:latest | gzip | ssh user@homelab 'gunzip | docker load'
+# then on the homelab, with this repo's docker-compose.yml present:
+ssh user@homelab 'cd /path/to/tapstudy && docker compose up -d'
+```
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

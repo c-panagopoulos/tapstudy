@@ -1,0 +1,19 @@
+services:
+  tapstudy:
+    build: .
+    image: tapstudy:latest
+    container_name: tapstudy
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:80"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tapstudy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tapstudy}
+      POSTGRES_DB: ${POSTGRES_DB:-studySession}
+      DAILY_GOAL_MINUTES: ${DAILY_GOAL_MINUTES:-120}
+      DAILY_MINIMUM_MINUTES: ${DAILY_MINIMUM_MINUTES:-20}
+    volumes:
+      - tapstudy_pgdata:/var/lib/postgresql/data
+
+volumes:
+  tapstudy_pgdata:

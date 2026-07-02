@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS sessions (
+  id SERIAL PRIMARY KEY,
+  start_time TIMESTAMP DEFAULT now(),
+  end_time TIMESTAMP
+);
