@@ -14,9 +14,9 @@ export const formatHoursMinutes = (rawMinutes) => {
 export const formatSessionTime = (start) => {
   const date = new Date(start)
   const isToday = date.toDateString() === new Date().toDateString()
-  const time = date.toLocaleTimeString('en-GB')
-  if (isToday) return time
-  return `${date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })} ${time}`
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  const day = isToday ? 'today' : date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })
+  return `${time} · ${day}`
 }
 
 export const formatDuration = (start, end) => {

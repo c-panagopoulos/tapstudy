@@ -190,16 +190,21 @@ const Dashboard = () => {
                   const isLast = index === sessions.length - 1
                   return (
                     <div
-                      className={`flex items-center justify-between gap-2 py-2.5 ${isLast ? '' : 'border-b border-ts-border'}`}
+                      className={`flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border'}`}
                       style={{ borderBottomWidth: isLast ? 0 : '0.5px' }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-ts-success' : 'bg-ts-text-faint'}`}
                         />
-                        <p className="text-sm text-ts-text-primary truncate">
-                          {formatSessionTime(session.start_time)}
-                        </p>
+                        <div className="min-w-0">
+                          <p className="text-sm text-ts-text-primary truncate">
+                            {formatSessionTime(session.start_time)}
+                          </p>
+                          <p className="text-xs text-ts-text-faint truncate">
+                            {active ? "currently in progress" : "completed"}
+                          </p>
+                        </div>
                       </div>
                       <div className="shrink-0">
                         {active ? (
