@@ -1,6 +1,9 @@
 services:
   tapstudy:
-    build: .
+    build:
+      context: .
+      args:
+        BUILD_TAG: ${BUILD_TAG:-dev}
     image: tapstudy:latest
     container_name: tapstudy
     restart: unless-stopped

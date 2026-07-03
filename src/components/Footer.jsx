@@ -1,5 +1,6 @@
 import { motion } from "motion/react"
 import { fadeUp } from "../lib/animations"
+import { IconReact, IconServer, IconDatabase, IconHome } from "./icons"
 
 const GitHubIcon = () => (
   <svg width="18" height="18" viewBox="0 0 19 19" fill="currentColor">
@@ -14,49 +15,58 @@ const LinkedInIcon = () => (
 )
 
 const stack = [
-  { label: "React", icon: "⚛️" },
-  { label: "Express", icon: "🚀" },
-  { label: "PostgreSQL", icon: "🐘" },
-  { label: "Self-hosted", icon: "🏠" }
+  { label: "React", Icon: IconReact },
+  { label: "Express", Icon: IconServer },
+  { label: "PostgreSQL", Icon: IconDatabase },
+  { label: "Self-hosted", Icon: IconHome }
 ]
+
+const buildTag = import.meta.env.VITE_BUILD_TAG
 
 const Footer = () => (
   <motion.div
     variants={fadeUp}
-    className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-ts-border pt-4"
+    className="flex flex-col gap-3 border-t border-ts-border pt-4"
   >
-    <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
-      <span className="text-[11px] text-ts-text-faint mr-1">Running locally</span>
-      {stack.map(({ label, icon }) => (
-        <span
-          key={label}
-          className="flex items-center gap-1.5 text-[11px] text-ts-text-muted bg-ts-surface rounded-full px-2.5 py-1"
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+        <span className="text-[11px] text-ts-text-faint mr-1">Built with</span>
+        {stack.map(({ label, Icon }) => (
+          <span
+            key={label}
+            className="flex items-center gap-1.5 text-[11px] text-ts-text-muted bg-ts-surface rounded-full px-2.5 py-1"
+          >
+            <Icon size={12} />
+            {label}
+          </span>
+        ))}
+      </div>
+      <div className="flex items-center gap-4">
+        <a
+          href="https://github.com/c-panagopoulos"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="GitHub"
+          className="text-ts-text-faint hover:text-ts-accent transition-colors"
         >
-          <span>{icon}</span>
-          {label}
-        </span>
-      ))}
+          <GitHubIcon />
+        </a>
+        <a
+          href="https://www.linkedin.com/in/c-panagopoulos/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="LinkedIn"
+          className="text-ts-text-faint hover:text-ts-accent transition-colors"
+        >
+          <LinkedInIcon />
+        </a>
+      </div>
     </div>
-    <div className="flex items-center gap-4">
-      <a
-        href="https://github.com/c-panagopoulos"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="GitHub"
-        className="text-ts-text-faint hover:text-ts-accent transition-colors"
-      >
-        <GitHubIcon />
-      </a>
-      <a
-        href="https://www.linkedin.com/in/c-panagopoulos/"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="LinkedIn"
-        className="text-ts-text-faint hover:text-ts-accent transition-colors"
-      >
-        <LinkedInIcon />
-      </a>
-    </div>
+    {buildTag && (
+      <p className="text-[10px] text-ts-text-faint text-center sm:text-left">
+        build {buildTag}
+      </p>
+    )}
   </motion.div>
 )
 
