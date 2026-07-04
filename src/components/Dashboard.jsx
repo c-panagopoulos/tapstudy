@@ -6,6 +6,7 @@ import SimpleBarChart from "./SimpleBarChart"
 import GoalProgressRing from "./GoalProgressRing"
 import AnimatedList from "./AnimatedList"
 import AnimatedDuration from "./AnimatedDuration"
+import EmptyState from "./EmptyState"
 import StatCard from "./StatCard"
 import Footer from "./Footer"
 import TapRippleLogo from "./TapRippleLogo"
@@ -15,7 +16,9 @@ import { formatHoursMinutes, formatDuration, formatSessionTime, computeStats } f
 
 const Dashboard = () => {
   const [sessions, setSessions] = useState([])
+  const [sessionsLoaded, setSessionsLoaded] = useState(false)
   const [dailyStats, setDailyStats] = useState([])
+  const [dailyStatsLoaded, setDailyStatsLoaded] = useState(false)
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(0)
   const [dailyMinimumMinutes, setDailyMinimumMinutes] = useState(0)
   const [leftColHeight, setLeftColHeight] = useState(null)
@@ -36,6 +39,7 @@ const Dashboard = () => {
       const res = await fetch('/api/sessions')
       const data = await res.json()
       setSessions(data)
+      setSessionsLoaded(true)
     }
     fetchSessions()
     const interval = setInterval(fetchSessions, 5000)
@@ -47,6 +51,7 @@ const Dashboard = () => {
       const res = await fetch('/api/stats/daily')
       const data = await res.json()
       setDailyStats(data)
+      setDailyStatsLoaded(true)
     }
     fetchDaily()
     const interval = setInterval(fetchDaily, 5000)
@@ -184,7 +189,14 @@ const Dashboard = () => {
                 Study time per day
               </h2>
               <p className="text-xs text-ts-text-faint mb-2">Last 7 days</p>
-              <SimpleBarChart data={dailyStats} />
+              {dailyStatsLoaded && dailyStats.length === 0 ? (
+                <EmptyState
+                  title="No study time recorded yet"
+                  message="Tap your NFC tag or press “+ New session” to start your first session."
+                />
+              ) : (
+                <SimpleBarChart data={dailyStats} />
+              )}
             </motion.div>
           </motion.div>
 
@@ -202,6 +214,12 @@ const Dashboard = () => {
               </span>
             </div>
             <div className="flex-1 min-h-0">
+              {sessionsLoaded && sessions.length === 0 ? (
+                <EmptyState
+                  title="No sessions yet"
+                  message="Tap your NFC tag or press “+ New session” to get started."
+                />
+              ) : (
               <AnimatedList
                 className="h-full"
                 items={sessions.map((session, index) => {
@@ -248,6 +266,7 @@ const Dashboard = () => {
                 enableArrowNavigation={true}
                 displayScrollbar={true}
               />
+              )}
             </div>
           </motion.div>
         </motion.div>
