@@ -131,7 +131,7 @@ const Dashboard = () => {
 
         <motion.div variants={stagger(0.15)} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           <motion.div variants={stagger(0.12)} ref={leftColRef} className="lg:col-span-2 space-y-6">
-            <motion.div variants={stagger(0.07)} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <motion.div variants={stagger(0.07)} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
               <motion.div variants={fadeLeft}>
                 <GoalProgressRing
                   current={todayMinutes}
