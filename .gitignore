@@ -153,3 +153,6 @@ vite.config.ts.timestamp-*
 *.njsproj
 *.sln
 *.sw?
+
+# Personal homelab deploy script (hardcoded SSH target) — not meant to be public
+scripts/deploy.sh
