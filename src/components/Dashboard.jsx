@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react"
-import { Link } from "react-router-dom"
 import { motion } from "motion/react"
 import NumberFlow from "@number-flow/react"
 import SimpleBarChart from "./SimpleBarChart"
@@ -77,6 +76,20 @@ const Dashboard = () => {
   const activeSession = sessions.find(session => !session.end_time)
   const isLive = !!activeSession
 
+  // Same action an NFC tap would trigger — toggles the open session — but
+  // fired directly from the dashboard instead of routing to /scan. Refetch
+  // right away so the button label/live indicator/list update immediately
+  // instead of waiting for the next 5s poll.
+  const toggleSession = async () => {
+    await fetch('/api/scan', { method: 'POST' })
+    const [sessionsRes, dailyRes] = await Promise.all([
+      fetch('/api/sessions'),
+      fetch('/api/stats/daily')
+    ])
+    setSessions(await sessionsRes.json())
+    setDailyStats(await dailyRes.json())
+  }
+
   // Mirror the same "is a session running" signal that already drives the
   // Sessions list and the Today stat card into the logo, instead of
   // tracking session state separately.
@@ -119,18 +132,12 @@ const Dashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <a
-              href="#sessions"
-              className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg border border-ts-border-strong text-ts-text-secondary hover:border-ts-accent transition-colors"
-            >
-              History
-            </a>
-            <Link
-              to="/scan"
+            <button
+              onClick={toggleSession}
               className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity"
             >
-              + New session
-            </Link>
+              {isLive ? "Stop session" : "+ New session"}
+            </button>
           </div>
         </motion.div>
 
