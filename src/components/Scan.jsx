@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react"
 import { motion } from "motion/react"
-import GradientBackground from "./GradientBackground"
 
 const AnimatedCheck = () => (
   <svg width="96" height="96" viewBox="0 0 96 96" fill="none">
@@ -75,8 +74,7 @@ const Scan = () => {
   }, [])
 
   return (
-    <div className="relative z-0 min-h-screen flex items-center justify-center bg-slate-950">
-      <GradientBackground />
+    <div className="relative z-0 min-h-screen flex items-center justify-center bg-ts-bg">
       {status === "loading" && (
         <p className="text-xl text-slate-400">Loading...</p>
       )}
