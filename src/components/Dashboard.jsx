@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react"
 import { motion } from "motion/react"
 import NumberFlow from "@number-flow/react"
+import AIInsight from "./AIInsight"
 import SimpleBarChart from "./SimpleBarChart"
 import GoalProgressRing from "./GoalProgressRing"
 import AnimatedList from "./AnimatedList"
@@ -139,6 +140,10 @@ const Dashboard = () => {
               {isLive ? "Stop session" : "+ New session"}
             </button>
           </div>
+        </motion.div>
+
+        <motion.div variants={fadeUp}>
+          <AIInsight />
         </motion.div>
 
         <motion.div variants={stagger(0.15)} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

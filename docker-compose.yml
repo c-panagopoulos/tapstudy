@@ -18,5 +18,13 @@ services:
     volumes:
       - tapstudy_pgdata:/var/lib/postgresql/data
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: tapstudy-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+
 volumes:
   tapstudy_pgdata:
+  ollama_data:

@@ -61,3 +61,82 @@ ORDER BY day
   `);
   res.json(result.rows);
 });
+
+const formatHoursMinutes = (rawMinutes) => {
+  const totalMinutes = Math.round(rawMinutes)
+  const h = Math.floor(totalMinutes / 60)
+  const m = totalMinutes % 60
+  return h === 0 ? `${m}m` : `${h}h ${m}m`
+}
+
+// Mirrors the frontend's computeStats (src/lib/format.js) closely enough for
+// prompt purposes, minus the live-session ticking — an insight doesn't need
+// to update mid-session, just on the last completed picture.
+const summarizeWeek = (dailyStats) => {
+  const minutesByDay = new Map(dailyStats.map(s => [s.day, Number(s.total_minutes)]))
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
+  const todayMinutes = minutesByDay.get(today) || 0
+
+  let weeklyTotal = 0
+  let activeDays = 0
+  const cursor = new Date(`${today}T00:00:00Z`)
+  for (let i = 0; i < 7; i++) {
+    const key = cursor.toISOString().slice(0, 10)
+    const minutes = minutesByDay.get(key) || 0
+    if (minutes > 0) {
+      weeklyTotal += minutes
+      activeDays++
+    }
+    cursor.setUTCDate(cursor.getUTCDate() - 1)
+  }
+
+  let streak = 0
+  const streakCursor = new Date(`${today}T00:00:00Z`)
+  if (!minutesByDay.has(today)) streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
+  while ((minutesByDay.get(streakCursor.toISOString().slice(0, 10)) || 0) > 0) {
+    streak++
+    streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
+  }
+
+  return { todayMinutes, weeklyTotal, activeDays, streak }
+}
+
+app.get("/api/insights", async (req, res) => {
+  const dailyResult = await pool.query(`
+SELECT
+  TO_CHAR(DATE(start_time AT TIME ZONE 'Europe/Athens'), 'YYYY-MM-DD') AS day,
+  ROUND(EXTRACT(EPOCH FROM SUM(end_time - start_time)) / 60, 1) AS total_minutes
+FROM sessions
+WHERE end_time IS NOT NULL
+GROUP BY DATE(start_time AT TIME ZONE 'Europe/Athens')
+ORDER BY day
+  `);
+  const { todayMinutes, weeklyTotal, activeDays, streak } = summarizeWeek(dailyResult.rows)
+
+  const prompt = `You are a friendly, concise study-habit coach.
+Write exactly one short, encouraging sentence (max 20 words) about this student's week. Describe the pattern in your own words — don't just repeat the numbers back.
+
+Today: ${formatHoursMinutes(todayMinutes)} studied.
+This week: ${formatHoursMinutes(weeklyTotal)} total across ${activeDays} active day${activeDays === 1 ? '' : 's'}.
+Current streak: ${streak} day${streak === 1 ? '' : 's'}.
+
+Insight:`
+
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    const ollamaRes = await fetch("http://ollama:11434/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "qwen2.5:0.5b", prompt, stream: false }),
+      signal: controller.signal,
+    })
+    clearTimeout(timeout)
+
+    if (!ollamaRes.ok) throw new Error(`ollama responded ${ollamaRes.status}`)
+    const data = await ollamaRes.json()
+    res.json({ insight: data.response.trim() })
+  } catch {
+    res.status(503).json({ error: "insight unavailable" })
+  }
+});

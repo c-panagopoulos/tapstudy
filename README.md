@@ -2,15 +2,20 @@
 
 ## Running with Docker
 
-Everything (frontend, backend, Postgres) runs in a single container.
+Frontend, backend, and Postgres run in a single container. A second
+service, `ollama`, runs the local LLM that powers the AI insight card —
+kept separate since it's an official public image, not something we build.
 
 ```bash
 cp .env.example .env   # optional, defaults work out of the box
 docker compose up -d --build
+docker exec tapstudy-ollama ollama pull qwen2.5:0.5b   # first run only
 ```
 
 The app is served on `http://<host>:8080` (override with `HOST_PORT` in `.env`).
-Database data persists in the `tapstudy_pgdata` named volume across restarts.
+Database data persists in the `tapstudy_pgdata` named volume, and the pulled
+model in `ollama_data`, across restarts. `scripts/deploy.sh` does the model
+pull step automatically on the homelab.
 
 To move the built image to another machine (e.g. a homelab server) without
 rebuilding there:
