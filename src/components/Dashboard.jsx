@@ -157,7 +157,7 @@ const Dashboard = () => {
 
         <motion.div variants={stagger(0.15)} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           <motion.div variants={stagger(0.12)} ref={leftColRef} className="lg:col-span-2 space-y-6">
-            <motion.div variants={fadeUp} className="space-y-3">
+            <motion.div variants={stagger(0.1)} className="space-y-3">
               <DailyTip refreshToken={insightsToken} />
               <AIInsight refreshToken={insightsToken} />
             </motion.div>

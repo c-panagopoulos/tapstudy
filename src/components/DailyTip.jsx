@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
+import { motion } from "motion/react"
 import { IconBulb } from "./icons"
+import { fadeUp } from "../lib/animations"
 
 // Fetched on mount and again whenever `refreshToken` changes (Dashboard
 // bumps it when a session finishes). Unlike AIInsight, this never calls the
@@ -26,10 +28,14 @@ const DailyTip = ({ refreshToken }) => {
   if (!tip) return null
 
   return (
-    <div className="flex items-center gap-3 bg-ts-surface border border-ts-border rounded-2xl px-5 py-3">
+    <motion.div
+      variants={fadeUp}
+      whileHover={{ y: -4 }}
+      className="flex items-center gap-3 bg-ts-surface border border-ts-border rounded-2xl px-5 py-3"
+    >
       <IconBulb className="text-ts-accent shrink-0" size={16} />
       <p className="text-sm text-ts-text-secondary">{tip}</p>
-    </div>
+    </motion.div>
   )
 }
 

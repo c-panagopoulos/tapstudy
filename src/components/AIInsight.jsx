@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
+import { motion } from "motion/react"
 import { IconSparkle } from "./icons"
+import { fadeUp } from "../lib/animations"
 
 // Fetched on mount and again whenever `refreshToken` changes (Dashboard
 // bumps it when a session finishes) — otherwise not polled, since this hits
@@ -35,7 +37,11 @@ const AIInsight = ({ refreshToken }) => {
   if (status === "error") return null
 
   return (
-    <div className="bg-ts-surface border border-ts-border rounded-2xl px-5 py-2">
+    <motion.div
+      variants={fadeUp}
+      whileHover={{ y: -4 }}
+      className="bg-ts-surface border border-ts-border rounded-2xl px-5 py-2"
+    >
       {status === "loading" ? (
         <div className="flex items-center gap-3 py-1.5">
           <IconSparkle className="text-ts-accent shrink-0" size={16} />
@@ -51,7 +57,7 @@ const AIInsight = ({ refreshToken }) => {
           ))}
         </div>
       )}
-    </div>
+    </motion.div>
   )
 }
 
