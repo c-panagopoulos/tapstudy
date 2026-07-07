@@ -189,10 +189,21 @@ const INSIGHT_PATTERNS = [
       twoDaysAgoMinutes: f.twoDaysAgoMinutes, yesterdayMinutes: f.yesterdayMinutes,
       todayMinutes: f.todayMinutes, suggestedMinutes: f.suggestedMinutes,
     }),
-    example: {
-      stats: { twoDaysAgoMinutes: 90, yesterdayMinutes: 45, todayMinutes: 0, suggestedMinutes: 20 },
-      insight: "Your study time has dropped for 3 days straight (90 → 45 → 0 minutes) — even a quick 20-minute session today keeps your momentum alive.",
-    },
+    // Two examples here on purpose: the first "...→ 0" case is clean enough
+    // that a single example wasn't enough to stop the model from mangling a
+    // messier real one (it said today's number was an "improvement" when it
+    // was actually a third straight drop) — a second, non-zero-ending
+    // example reinforces reading all three numbers as one declining run.
+    examples: [
+      {
+        stats: { twoDaysAgoMinutes: 90, yesterdayMinutes: 45, todayMinutes: 0, suggestedMinutes: 20 },
+        insight: "Your study time has dropped for 3 days straight (90 → 45 → 0 minutes) — even a quick 20-minute session today keeps your momentum alive.",
+      },
+      {
+        stats: { twoDaysAgoMinutes: 70, yesterdayMinutes: 50, todayMinutes: 45, suggestedMinutes: 20 },
+        insight: "Your study time has slipped for 3 days running (70 → 50 → 45 minutes) — a 20-minute session today would help turn that around.",
+      },
+    ],
   },
   {
     key: "productiveWindow",
@@ -201,10 +212,16 @@ const INSIGHT_PATTERNS = [
       productiveWindowStart: f.productiveWindowStart, productiveWindowEnd: f.productiveWindowEnd,
       longSessionCount: f.longSessionCount,
     }),
-    example: {
-      stats: { productiveWindowStart: "11:30", productiveWindowEnd: "14:30", longSessionCount: 5 },
-      insight: "Your longest, most focused sessions consistently happen between 11:30 and 14:30 — a great window for your hardest tasks.",
-    },
+    examples: [
+      {
+        stats: { productiveWindowStart: "11:30", productiveWindowEnd: "14:30", longSessionCount: 5 },
+        insight: "Your longest, most focused sessions consistently happen between 11:30 and 14:30 — a great window for your hardest tasks.",
+      },
+      {
+        stats: { productiveWindowStart: "18:45", productiveWindowEnd: "19:00", longSessionCount: 2 },
+        insight: "Your longest, most focused sessions consistently happen between 18:45 and 19:00 — a great window for your hardest tasks.",
+      },
+    ],
   },
   {
     key: "weekOverWeek",
@@ -213,19 +230,23 @@ const INSIGHT_PATTERNS = [
       consistencyPct: f.consistencyPct, prevConsistencyPct: f.prevConsistencyPct,
       consistencyDeltaPct: f.consistencyDeltaPct,
     }),
-    example: {
-      stats: { consistencyPct: 71, prevConsistencyPct: 43, consistencyDeltaPct: 28 },
-      insight: "You're studying 28 percentage points more consistently this week (71%) than last week (43%) — great momentum!",
-    },
+    examples: [
+      {
+        stats: { consistencyPct: 71, prevConsistencyPct: 43, consistencyDeltaPct: 28 },
+        insight: "You're studying 28 percentage points more consistently this week (71%) than last week (43%) — great momentum!",
+      },
+    ],
   },
   {
     key: "perfectWeek",
     applies: (f) => f.activeDays === 7,
     factsFor: (f) => ({ avgSessionMinutes: f.avgSessionMinutes, avgStartTime: f.avgStartTime }),
-    example: {
-      stats: { avgSessionMinutes: 58, avgStartTime: "18:45" },
-      insight: "A perfect 7-day study streak, usually kicking off around 18:45 for about 58 minutes at a time — excellent consistency!",
-    },
+    examples: [
+      {
+        stats: { avgSessionMinutes: 58, avgStartTime: "18:45" },
+        insight: "A perfect 7-day study streak, usually kicking off around 18:45 for about 58 minutes at a time — excellent consistency!",
+      },
+    ],
   },
   {
     key: "consistencyProjection",
@@ -233,47 +254,56 @@ const INSIGHT_PATTERNS = [
     factsFor: (f) => ({
       activeDays: f.activeDays, consistencyPct: f.consistencyPct, nextConsistencyPct: f.nextConsistencyPct,
     }),
-    example: {
-      stats: { activeDays: 4, consistencyPct: 57, nextConsistencyPct: 71 },
-      insight: "You've studied on 4 of the last 7 days (57% consistency) — one more study day would raise that to 71%!",
-    },
+    examples: [
+      {
+        stats: { activeDays: 4, consistencyPct: 57, nextConsistencyPct: 71 },
+        insight: "You've studied on 4 of the last 7 days (57% consistency) — one more study day would raise that to 71%!",
+      },
+    ],
   },
   {
     key: "usualTime",
     applies: (f) => f.sessionCount >= 3 && f.avgStartTime !== null,
     factsFor: (f) => ({ avgStartTime: f.avgStartTime, avgSessionMinutes: f.avgSessionMinutes }),
-    example: {
-      stats: { avgStartTime: "18:30", avgSessionMinutes: 52 },
-      insight: "You usually settle in around 18:30 for sessions averaging 52 minutes — a solid, predictable rhythm.",
-    },
+    examples: [
+      {
+        stats: { avgStartTime: "18:30", avgSessionMinutes: 52 },
+        insight: "You usually settle in around 18:30 for sessions averaging 52 minutes — a solid, predictable rhythm.",
+      },
+    ],
   },
   {
     key: "noDataYet",
     applies: (f) => f.sessionCount === 0,
     factsFor: () => ({}),
-    example: {
-      stats: {},
-      insight: "No study sessions logged yet this week — tap your NFC tag or press \"+ New session\" to start your first one.",
-    },
+    examples: [
+      {
+        stats: {},
+        insight: "No study sessions logged yet this week — tap your NFC tag or press \"+ New session\" to start your first one.",
+      },
+    ],
   },
   {
     key: "weeklySummary",
     applies: (f) => f.sessionCount > 0, // guaranteed filler, but noDataYet covers the zero case better
     factsFor: (f) => ({ activeDays: f.activeDays, weeklyTotalMinutes: f.weeklyTotalMinutes }),
-    example: {
-      stats: { activeDays: 3, weeklyTotalMinutes: 120 },
-      insight: "You've put in 120 minutes across 3 study days this week — steady progress.",
-    },
+    examples: [
+      {
+        stats: { activeDays: 3, weeklyTotalMinutes: 120 },
+        insight: "You've put in 120 minutes across 3 study days this week — steady progress.",
+      },
+    ],
   },
 ]
 
 const generateOneInsight = async (pattern, facts) => {
   const stats = pattern.factsFor(facts)
-  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy numbers exactly — never invent, drop, or change them.
+  const examplesBlock = pattern.examples
+    .map((ex, i) => `Example ${i + 1}\nStats: ${JSON.stringify(ex.stats)}\nInsight: ${ex.insight}`)
+    .join("\n\n")
+  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy every number and time exactly as given — never invent, drop, or change them, and never convert between time formats (keep "18:45" as "18:45", not "6:45 PM").
 
-Example
-Stats: ${JSON.stringify(pattern.example.stats)}
-Insight: ${pattern.example.insight}
+${examplesBlock}
 
 Now write the insight for this student.
 Stats: ${JSON.stringify(stats)}
@@ -310,7 +340,7 @@ WHERE end_time IS NOT NULL
 ORDER BY start_time
     `);
     const facts = buildInsightFacts(sessionsResult.rows)
-    const patterns = INSIGHT_PATTERNS.filter((p) => p.applies(facts)).slice(0, 5)
+    const patterns = INSIGHT_PATTERNS.filter((p) => p.applies(facts)).slice(0, 3)
 
     // Sequential, not Promise.all — Ollama processes one request at a time
     // by default, so calls would queue up regardless; sequential keeps the
