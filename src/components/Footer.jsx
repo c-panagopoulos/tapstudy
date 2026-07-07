@@ -1,6 +1,6 @@
 import { motion } from "motion/react"
 import { fadeUp } from "../lib/animations"
-import { IconReact, IconServer, IconDatabase, IconHome } from "./icons"
+import { IconReact, IconServer, IconDatabase, IconHome, IconContainer, IconCpu } from "./icons"
 
 const GitHubIcon = () => (
   <svg width="18" height="18" viewBox="0 0 19 19" fill="currentColor">
@@ -18,6 +18,8 @@ const stack = [
   { label: "React", Icon: IconReact },
   { label: "Express", Icon: IconServer },
   { label: "PostgreSQL", Icon: IconDatabase },
+  { label: "Docker", Icon: IconContainer },
+  { label: "Ollama", Icon: IconCpu },
   { label: "Self-hosted", Icon: IconHome }
 ]
 

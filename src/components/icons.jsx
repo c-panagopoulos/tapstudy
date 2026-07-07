@@ -93,3 +93,19 @@ export const IconHome = ({ className, size = 14 }) => (
     <path d="M10 20v-6h4v6" />
   </svg>
 )
+
+export const IconContainer = ({ className, size = 14 }) => (
+  <svg className={className} width={size} height={size} {...base}>
+    <rect x="3.5" y="7.5" width="17" height="12" rx="1.5" />
+    <path d="M3.5 12h17" />
+    <path d="M8 7.5V4.5h8v3" />
+  </svg>
+)
+
+export const IconCpu = ({ className, size = 14 }) => (
+  <svg className={className} width={size} height={size} {...base}>
+    <rect x="7" y="7" width="10" height="10" rx="1.5" />
+    <rect x="10" y="10" width="4" height="4" />
+    <path d="M7 4v3M12 4v3M17 4v3M7 17v3M12 17v3M17 17v3M4 7h3M4 12h3M4 17h3M17 7h3M17 12h3M17 17h3" />
+  </svg>
+)

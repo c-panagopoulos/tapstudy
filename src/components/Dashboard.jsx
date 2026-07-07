@@ -77,6 +77,9 @@ const Dashboard = () => {
 
   const activeSession = sessions.find(session => !session.end_time)
   const isLive = !!activeSession
+  const todaySessionCount = sessions.filter(
+    session => new Date(session.start_time).toDateString() === new Date().toDateString()
+  ).length
 
   // Same action an NFC tap would trigger — toggles the open session — but
   // fired directly from the dashboard instead of routing to /scan. Refetch
@@ -234,6 +237,14 @@ const Dashboard = () => {
               <h2 className="text-base font-semibold text-ts-text-primary">Sessions</h2>
               <span className="text-xs text-ts-text-faint">
                 <NumberFlow value={sessions.length} suffix=" total" />
+                {todaySessionCount > 0 && (
+                  <>
+                    {" · "}
+                    <span className="text-ts-accent font-medium">
+                      <NumberFlow value={todaySessionCount} suffix=" today" />
+                    </span>
+                  </>
+                )}
               </span>
             </div>
             <div className="flex-1 min-h-0">
@@ -251,7 +262,7 @@ const Dashboard = () => {
                   const isLast = index === sessions.length - 1
                   return (
                     <div
-                      className={`flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border'}`}
+                      className={`flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border-strong'}`}
                       style={{ borderBottomWidth: isLast ? 0 : '0.5px' }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -267,19 +278,29 @@ const Dashboard = () => {
                           </p>
                         </div>
                       </div>
-                      <div className="shrink-0">
+                      <div className="shrink-0 text-right">
                         {active ? (
                           <span
-                            className="text-[11px] font-medium px-2 py-0.5 rounded-full"
-                            style={{
-                              background: 'color-mix(in srgb, var(--color-ts-success) 15%, transparent)',
-                              color: 'var(--color-ts-success)'
-                            }}
+                            className="flex items-center gap-1.5 text-[11px] font-semibold"
+                            style={{ color: 'var(--color-ts-success)' }}
                           >
-                            live
+                            <span className="relative flex h-1.5 w-1.5">
+                              <span
+                                className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                                style={{ background: 'var(--color-ts-success)' }}
+                              />
+                              <span
+                                className="relative inline-flex h-1.5 w-1.5 rounded-full"
+                                style={{ background: 'var(--color-ts-success)' }}
+                              />
+                            </span>
+                            Live
                           </span>
                         ) : (
-                          <span className="text-xs text-ts-text-muted font-mono">{duration || "–"}</span>
+                          <>
+                            <p className="text-xs text-ts-text-muted font-mono">{duration || "–"}</p>
+                            <p className="text-xs text-ts-text-faint">duration</p>
+                          </>
                         )}
                       </div>
                     </div>
