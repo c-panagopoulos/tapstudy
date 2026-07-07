@@ -34,7 +34,7 @@ const SimpleBarChart = (props) => {
   }))
 
   return (
-    <ResponsiveContainer width="100%" height={300}>
+    <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ts-border)" />
         <XAxis
@@ -44,6 +44,7 @@ const SimpleBarChart = (props) => {
           tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 9.5 }}
         />
         <YAxis
+          width={46}
           stroke="var(--color-ts-border-strong)"
           tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 9.5 }}
           label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: 'var(--color-ts-text-faint)' }}

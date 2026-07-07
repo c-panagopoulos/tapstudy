@@ -50,14 +50,23 @@ app.get("/api/settings", (req, res) => {
 });
 
 app.get("/api/stats/daily", async (req, res) => {
+  // Zero-filled via generate_series so a day with no sessions still shows up
+  // as an empty bar instead of being skipped — otherwise the chart silently
+  // compresses a gap day out and mislabels an 8-day span as "Last 7 days".
   const result = await pool.query(`
 SELECT
-  TO_CHAR(DATE(start_time AT TIME ZONE 'Europe/Athens'), 'YYYY-MM-DD') AS day,
-  ROUND(EXTRACT(EPOCH FROM SUM(end_time - start_time)) / 60, 1) AS total_minutes
-FROM sessions
-WHERE end_time IS NOT NULL
-GROUP BY DATE(start_time AT TIME ZONE 'Europe/Athens')
-ORDER BY day
+  TO_CHAR(d::date, 'YYYY-MM-DD') AS day,
+  COALESCE(ROUND(EXTRACT(EPOCH FROM SUM(s.end_time - s.start_time)) / 60, 1), 0) AS total_minutes
+FROM generate_series(
+  (NOW() AT TIME ZONE 'Europe/Athens')::date - INTERVAL '6 days',
+  (NOW() AT TIME ZONE 'Europe/Athens')::date,
+  INTERVAL '1 day'
+) AS d
+LEFT JOIN sessions s
+  ON DATE(s.start_time AT TIME ZONE 'Europe/Athens') = d::date
+  AND s.end_time IS NOT NULL
+GROUP BY d
+ORDER BY d
   `);
   res.json(result.rows);
 });
