@@ -98,16 +98,19 @@ const buildInsightFacts = (sessions) => {
 
   const currentWeek = { days: new Set(), durations: [], startHours: [] }
   const previousWeek = { days: new Set() }
+  const dailyTotals = new Map()
 
   for (const s of sessions) {
     const start = new Date(s.start_time)
     const dayKey = athensDayKey(start)
     const dayDate = new Date(`${dayKey}T00:00:00Z`)
+    const durationMin = (new Date(s.end_time) - start) / 60000
 
     if (dayDate >= currentWeekStart) {
       currentWeek.days.add(dayKey)
-      currentWeek.durations.push((new Date(s.end_time) - start) / 60000)
+      currentWeek.durations.push(durationMin)
       currentWeek.startHours.push(athensHourDecimal(start))
+      dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + durationMin)
     } else if (dayDate >= previousWeekStart && dayDate < previousWeekEnd) {
       previousWeek.days.add(dayKey)
     }
@@ -119,11 +122,36 @@ const buildInsightFacts = (sessions) => {
   const avgStartHour = avg(currentWeek.startHours)
   const avgSessionMinutes = avg(currentWeek.durations)
 
+  // Last 3 days, most-recent-last, to spot a declining trend. "Today" may
+  // legitimately be low just because the day isn't over — that's fine, the
+  // nudge ("even 20 minutes keeps it going") still makes sense either way.
+  const twoDaysAgoMinutes = dailyTotals.get(athensDayKey(daysAgo(2))) || 0
+  const yesterdayMinutes = dailyTotals.get(athensDayKey(daysAgo(1))) || 0
+  const todayMinutes = dailyTotals.get(today) || 0
+  const decliningTrend = twoDaysAgoMinutes > 0 && twoDaysAgoMinutes > yesterdayMinutes && yesterdayMinutes > todayMinutes
+
+  // A "productive window" only means something if several long sessions
+  // (60+ min) cluster into a tight few-hour range — with fewer than 2 or a
+  // spread wider than 4 hours, there's no real pattern to report.
+  const longHours = currentWeek.durations
+    .map((dur, i) => (dur >= 60 ? currentWeek.startHours[i] : null))
+    .filter((h) => h !== null)
+  let productiveWindowStart = null
+  let productiveWindowEnd = null
+  if (longHours.length >= 2) {
+    const min = Math.min(...longHours)
+    const max = Math.max(...longHours)
+    if (max - min <= 4) {
+      productiveWindowStart = formatHourDecimal(min)
+      productiveWindowEnd = formatHourDecimal(max)
+    }
+  }
+
   // Plain JSON handed straight to the model — see the few-shot prompt below.
-  // nextConsistencyPct and consistencyDeltaPct are pre-computed here, not
-  // left for the model to add/subtract itself — small models are unreliable
-  // at arithmetic, so it should only ever need to copy a number, never
-  // compute one.
+  // Every derived number (percentages, deltas, the "one more day" projection)
+  // is pre-computed here, never left for the model to add/subtract itself —
+  // small models are unreliable at arithmetic, so it should only ever need
+  // to copy a number, never compute one.
   const consistencyPct = Math.round((activeDays / 7) * 100)
   const prevConsistencyPct = Math.round((prevActiveDays / 7) * 100)
   return {
@@ -133,8 +161,142 @@ const buildInsightFacts = (sessions) => {
     prevConsistencyPct,
     consistencyDeltaPct: Math.abs(consistencyPct - prevConsistencyPct),
     sessionCount: currentWeek.durations.length,
+    weeklyTotalMinutes: Math.round(currentWeek.durations.reduce((a, b) => a + b, 0)),
     avgSessionMinutes: avgSessionMinutes === null ? null : Math.round(avgSessionMinutes),
     avgStartTime: avgStartHour === null ? null : formatHourDecimal(avgStartHour),
+    decliningTrend,
+    twoDaysAgoMinutes: Math.round(twoDaysAgoMinutes),
+    yesterdayMinutes: Math.round(yesterdayMinutes),
+    todayMinutes: Math.round(todayMinutes),
+    suggestedMinutes: 20,
+    longSessionCount: longHours.length,
+    productiveWindowStart,
+    productiveWindowEnd,
+  }
+}
+
+// Each pattern gets its own tiny, focused prompt (own example, own minimal
+// slice of the facts) instead of one prompt listing everything and asking
+// the model to pick — handing it several numbers at once and asking it to
+// choose is exactly what caused it to blend or mis-attribute values in
+// earlier testing. One clear question per call, asked several times, is
+// slower but far more reliable at this model size.
+const INSIGHT_PATTERNS = [
+  {
+    key: "decliningTrend",
+    applies: (f) => f.decliningTrend,
+    factsFor: (f) => ({
+      twoDaysAgoMinutes: f.twoDaysAgoMinutes, yesterdayMinutes: f.yesterdayMinutes,
+      todayMinutes: f.todayMinutes, suggestedMinutes: f.suggestedMinutes,
+    }),
+    example: {
+      stats: { twoDaysAgoMinutes: 90, yesterdayMinutes: 45, todayMinutes: 0, suggestedMinutes: 20 },
+      insight: "Your study time has dropped for 3 days straight (90 → 45 → 0 minutes) — even a quick 20-minute session today keeps your momentum alive.",
+    },
+  },
+  {
+    key: "productiveWindow",
+    applies: (f) => f.productiveWindowStart !== null,
+    factsFor: (f) => ({
+      productiveWindowStart: f.productiveWindowStart, productiveWindowEnd: f.productiveWindowEnd,
+      longSessionCount: f.longSessionCount,
+    }),
+    example: {
+      stats: { productiveWindowStart: "11:30", productiveWindowEnd: "14:30", longSessionCount: 5 },
+      insight: "Your longest, most focused sessions consistently happen between 11:30 and 14:30 — a great window for your hardest tasks.",
+    },
+  },
+  {
+    key: "weekOverWeek",
+    applies: (f) => f.prevConsistencyPct > 0 && f.consistencyDeltaPct >= 15,
+    factsFor: (f) => ({
+      consistencyPct: f.consistencyPct, prevConsistencyPct: f.prevConsistencyPct,
+      consistencyDeltaPct: f.consistencyDeltaPct,
+    }),
+    example: {
+      stats: { consistencyPct: 71, prevConsistencyPct: 43, consistencyDeltaPct: 28 },
+      insight: "You're studying 28 percentage points more consistently this week (71%) than last week (43%) — great momentum!",
+    },
+  },
+  {
+    key: "perfectWeek",
+    applies: (f) => f.activeDays === 7,
+    factsFor: (f) => ({ avgSessionMinutes: f.avgSessionMinutes, avgStartTime: f.avgStartTime }),
+    example: {
+      stats: { avgSessionMinutes: 58, avgStartTime: "18:45" },
+      insight: "A perfect 7-day study streak, usually kicking off around 18:45 for about 58 minutes at a time — excellent consistency!",
+    },
+  },
+  {
+    key: "consistencyProjection",
+    applies: (f) => f.activeDays >= 3 && f.activeDays <= 6,
+    factsFor: (f) => ({
+      activeDays: f.activeDays, consistencyPct: f.consistencyPct, nextConsistencyPct: f.nextConsistencyPct,
+    }),
+    example: {
+      stats: { activeDays: 4, consistencyPct: 57, nextConsistencyPct: 71 },
+      insight: "You've studied on 4 of the last 7 days (57% consistency) — one more study day would raise that to 71%!",
+    },
+  },
+  {
+    key: "usualTime",
+    applies: (f) => f.sessionCount >= 3 && f.avgStartTime !== null,
+    factsFor: (f) => ({ avgStartTime: f.avgStartTime, avgSessionMinutes: f.avgSessionMinutes }),
+    example: {
+      stats: { avgStartTime: "18:30", avgSessionMinutes: 52 },
+      insight: "You usually settle in around 18:30 for sessions averaging 52 minutes — a solid, predictable rhythm.",
+    },
+  },
+  {
+    key: "noDataYet",
+    applies: (f) => f.sessionCount === 0,
+    factsFor: () => ({}),
+    example: {
+      stats: {},
+      insight: "No study sessions logged yet this week — tap your NFC tag or press \"+ New session\" to start your first one.",
+    },
+  },
+  {
+    key: "weeklySummary",
+    applies: (f) => f.sessionCount > 0, // guaranteed filler, but noDataYet covers the zero case better
+    factsFor: (f) => ({ activeDays: f.activeDays, weeklyTotalMinutes: f.weeklyTotalMinutes }),
+    example: {
+      stats: { activeDays: 3, weeklyTotalMinutes: 120 },
+      insight: "You've put in 120 minutes across 3 study days this week — steady progress.",
+    },
+  },
+]
+
+const generateOneInsight = async (pattern, facts) => {
+  const stats = pattern.factsFor(facts)
+  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy numbers exactly — never invent, drop, or change them.
+
+Example
+Stats: ${JSON.stringify(pattern.example.stats)}
+Insight: ${pattern.example.insight}
+
+Now write the insight for this student.
+Stats: ${JSON.stringify(stats)}
+Insight:`
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 60000)
+  try {
+    const ollamaRes = await fetch("http://ollama:11434/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "qwen2.5:1.5b",
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0,
+      }),
+      signal: controller.signal,
+    })
+    if (!ollamaRes.ok) throw new Error(`ollama responded ${ollamaRes.status}`)
+    const data = await ollamaRes.json()
+    return data.choices[0].message.content.trim()
+  } finally {
+    clearTimeout(timeout)
   }
 }
 
@@ -148,42 +310,22 @@ WHERE end_time IS NOT NULL
 ORDER BY start_time
     `);
     const facts = buildInsightFacts(sessionsResult.rows)
+    const patterns = INSIGHT_PATTERNS.filter((p) => p.applies(facts)).slice(0, 5)
 
-    const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats for a student's week, write ONE short, encouraging sentence (max 25 words) highlighting the single most interesting pattern. Copy numbers from the JSON exactly — never invent, drop, or change them.
+    // Sequential, not Promise.all — Ollama processes one request at a time
+    // by default, so calls would queue up regardless; sequential keeps the
+    // logic (and any one failure) easy to reason about.
+    const insights = []
+    for (const pattern of patterns) {
+      try {
+        insights.push(await generateOneInsight(pattern, facts))
+      } catch (err) {
+        console.error(`[/api/insights] pattern "${pattern.key}" failed:`, err.message)
+      }
+    }
 
-Example 1
-Stats: {"activeDays":4,"consistencyPct":57,"nextConsistencyPct":71,"prevConsistencyPct":0,"consistencyDeltaPct":57,"sessionCount":4,"avgSessionMinutes":49,"avgStartTime":null}
-Insight: You've studied on 4 of the last 7 days (57% consistency) — just one more day this week would push that to 71%!
-
-Example 2
-Stats: {"activeDays":5,"consistencyPct":71,"nextConsistencyPct":86,"prevConsistencyPct":43,"consistencyDeltaPct":28,"sessionCount":6,"avgSessionMinutes":52,"avgStartTime":"18:30"}
-Insight: You're studying 28 percentage points more consistently this week (71%) than last week (43%) — great momentum!
-
-Example 3
-Stats: {"activeDays":7,"consistencyPct":100,"nextConsistencyPct":100,"prevConsistencyPct":86,"consistencyDeltaPct":14,"sessionCount":9,"avgSessionMinutes":58,"avgStartTime":"18:45"}
-Insight: A perfect 7-day study streak, usually kicking off around 18:45 for about 58 minutes at a time — excellent consistency!
-
-Now write the insight for this student.
-Stats: ${JSON.stringify(facts)}
-Insight:`
-
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 60000)
-    const ollamaRes = await fetch("http://ollama:11434/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "qwen2.5:1.5b",
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0,
-      }),
-      signal: controller.signal,
-    })
-    clearTimeout(timeout)
-
-    if (!ollamaRes.ok) throw new Error(`ollama responded ${ollamaRes.status}`)
-    const data = await ollamaRes.json()
-    res.json({ insight: data.choices[0].message.content.trim() })
+    if (insights.length === 0) throw new Error("no insights generated")
+    res.json({ insights })
   } catch (err) {
     console.error("[/api/insights] failed:", err.message)
     res.status(503).json({ error: "insight unavailable" })
