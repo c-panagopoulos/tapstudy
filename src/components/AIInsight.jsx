@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react"
 import { IconSparkle } from "./icons"
 
-// Fetched once per page load, not polled — this hits a local LLM, so we
-// don't want to fire a generation on every 5s stats refresh like the rest
-// of the dashboard does.
-const AIInsight = () => {
+// Fetched on mount and again whenever `refreshToken` changes (Dashboard
+// bumps it when a session finishes) — otherwise not polled, since this hits
+// a local LLM and we don't want to fire a generation on every 5s stats
+// refresh like the rest of the dashboard does.
+const AIInsight = ({ refreshToken }) => {
   const [insights, setInsights] = useState([])
   const [status, setStatus] = useState("loading")
 
   useEffect(() => {
     let cancelled = false
     const fetchInsights = async () => {
+      setStatus("loading")
       try {
         const res = await fetch('/api/insights')
         if (!res.ok) throw new Error('insights request failed')
@@ -25,7 +27,7 @@ const AIInsight = () => {
     }
     fetchInsights()
     return () => { cancelled = true }
-  }, [])
+  }, [refreshToken])
 
   // Fail quietly — this is a nice-to-have, not core functionality. If Ollama
   // isn't running (e.g. local dev without the container), the dashboard

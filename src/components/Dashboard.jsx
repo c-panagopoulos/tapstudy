@@ -97,9 +97,18 @@ const Dashboard = () => {
   // tracking session state separately.
   const [prevIsLive, setPrevIsLive] = useState(isLive)
   const [collapsing, setCollapsing] = useState(false)
+  // Bumped whenever a session just finished, and passed to AIInsight/
+  // DailyTip below as a prop their own effects depend on, so they refetch.
+  // Without this they'd keep showing whatever they loaded on the very
+  // first page load until a manual refresh, even though the stats behind
+  // them just changed.
+  const [insightsToken, setInsightsToken] = useState(0)
   if (isLive !== prevIsLive) {
     setPrevIsLive(isLive)
-    if (prevIsLive && !isLive) setCollapsing(true)
+    if (prevIsLive && !isLive) {
+      setCollapsing(true)
+      setInsightsToken((k) => k + 1)
+    }
   }
   const logoStatus = collapsing ? "collapsing" : (isLive ? "live" : "idle")
 
@@ -144,8 +153,8 @@ const Dashboard = () => {
         </motion.div>
 
         <motion.div variants={fadeUp} className="space-y-3">
-          <DailyTip />
-          <AIInsight />
+          <DailyTip refreshToken={insightsToken} />
+          <AIInsight refreshToken={insightsToken} />
         </motion.div>
 
         <motion.div variants={stagger(0.15)} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

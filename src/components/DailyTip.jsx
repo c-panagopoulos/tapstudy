@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react"
 import { IconBulb } from "./icons"
 
-// Fetched once per page load. Unlike AIInsight, this never calls the LLM —
-// the backend picks a curated tip deterministically (same tip all day), so
-// there's no loading delay worth showing.
-const DailyTip = () => {
+// Fetched on mount and again whenever `refreshToken` changes (Dashboard
+// bumps it when a session finishes). Unlike AIInsight, this never calls the
+// LLM — the backend picks a curated tip deterministically (same tip all
+// day) — so there's no loading delay worth showing.
+const DailyTip = ({ refreshToken }) => {
   const [tip, setTip] = useState(null)
 
   useEffect(() => {
@@ -19,7 +20,7 @@ const DailyTip = () => {
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [])
+  }, [refreshToken])
 
   // Fail quietly, same as AIInsight — a missing tip shouldn't be noticeable.
   if (!tip) return null
