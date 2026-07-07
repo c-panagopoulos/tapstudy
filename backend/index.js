@@ -102,7 +102,8 @@ const summarizeWeek = (dailyStats) => {
 }
 
 app.get("/api/insights", async (req, res) => {
-  const dailyResult = await pool.query(`
+  try {
+    const dailyResult = await pool.query(`
 SELECT
   TO_CHAR(DATE(start_time AT TIME ZONE 'Europe/Athens'), 'YYYY-MM-DD') AS day,
   ROUND(EXTRACT(EPOCH FROM SUM(end_time - start_time)) / 60, 1) AS total_minutes
@@ -110,10 +111,10 @@ FROM sessions
 WHERE end_time IS NOT NULL
 GROUP BY DATE(start_time AT TIME ZONE 'Europe/Athens')
 ORDER BY day
-  `);
-  const { todayMinutes, weeklyTotal, activeDays, streak } = summarizeWeek(dailyResult.rows)
+    `);
+    const { todayMinutes, weeklyTotal, activeDays, streak } = summarizeWeek(dailyResult.rows)
 
-  const prompt = `You are a friendly, concise study-habit coach.
+    const prompt = `You are a friendly, concise study-habit coach.
 Write exactly one short, encouraging sentence (max 20 words) about this student's week. Describe the pattern in your own words — don't just repeat the numbers back.
 
 Today: ${formatHoursMinutes(todayMinutes)} studied.
@@ -122,9 +123,8 @@ Current streak: ${streak} day${streak === 1 ? '' : 's'}.
 
 Insight:`
 
-  try {
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 30000)
+    const timeout = setTimeout(() => controller.abort(), 60000)
     const ollamaRes = await fetch("http://ollama:11434/api/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -136,7 +136,8 @@ Insight:`
     if (!ollamaRes.ok) throw new Error(`ollama responded ${ollamaRes.status}`)
     const data = await ollamaRes.json()
     res.json({ insight: data.response.trim() })
-  } catch {
+  } catch (err) {
+    console.error("[/api/insights] failed:", err.message)
     res.status(503).json({ error: "insight unavailable" })
   }
 });

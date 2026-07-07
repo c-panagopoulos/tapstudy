@@ -17,6 +17,8 @@ services:
       DAILY_MINIMUM_MINUTES: ${DAILY_MINIMUM_MINUTES:-20}
     volumes:
       - tapstudy_pgdata:/var/lib/postgresql/data
+    depends_on:
+      - ollama
 
   ollama:
     image: ollama/ollama:latest

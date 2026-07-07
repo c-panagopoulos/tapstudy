@@ -39,6 +39,23 @@ echo "[entrypoint] Starting nginx"
 nginx -g "daemon off;" &
 NGINX_PID=$!
 
+# Nudge Ollama to load the model into memory now, in the background, instead
+# of making the first real user wait for it. Retries because the ollama
+# container may still be starting when we get here. Uses node's built-in
+# fetch instead of curl so we don't need to install anything extra.
+(
+  for i in $(seq 1 30); do
+    node -e '
+fetch("http://ollama:11434/api/generate", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ model: "qwen2.5:0.5b", prompt: "hi", stream: false })
+}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))
+' && { echo "[entrypoint] Ollama warmup complete"; break; }
+    sleep 2
+  done
+) &
+
 shutdown() {
   echo "[entrypoint] Shutting down"
   kill "$NGINX_PID" "$BACKEND_PID" 2>/dev/null || true
@@ -47,5 +64,5 @@ shutdown() {
 }
 trap shutdown SIGTERM SIGINT
 
-wait -n
+wait -n "$BACKEND_PID" "$NGINX_PID"
 shutdown
