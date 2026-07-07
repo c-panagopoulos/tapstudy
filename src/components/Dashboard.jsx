@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react"
 import { motion } from "motion/react"
 import NumberFlow from "@number-flow/react"
 import AIInsight from "./AIInsight"
+import DailyTip from "./DailyTip"
 import SimpleBarChart from "./SimpleBarChart"
 import GoalProgressRing from "./GoalProgressRing"
 import AnimatedList from "./AnimatedList"
@@ -142,7 +143,8 @@ const Dashboard = () => {
           </div>
         </motion.div>
 
-        <motion.div variants={fadeUp}>
+        <motion.div variants={fadeUp} className="space-y-3">
+          <DailyTip />
           <AIInsight />
         </motion.div>
 

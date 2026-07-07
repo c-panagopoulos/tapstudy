@@ -78,6 +78,14 @@ export const IconSparkle = ({ className, size = 14 }) => (
   </svg>
 )
 
+export const IconBulb = ({ className, size = 14 }) => (
+  <svg className={className} width={size} height={size} {...base}>
+    <path d="M9 18h6" />
+    <path d="M10 21h4" />
+    <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9v.2h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z" />
+  </svg>
+)
+
 export const IconHome = ({ className, size = 14 }) => (
   <svg className={className} width={size} height={size} {...base}>
     <path d="M4 11.5 12 4l8 7.5" />
