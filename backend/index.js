@@ -168,6 +168,7 @@ const buildInsightFacts = (sessions) => {
     twoDaysAgoMinutes: Math.round(twoDaysAgoMinutes),
     yesterdayMinutes: Math.round(yesterdayMinutes),
     todayMinutes: Math.round(todayMinutes),
+    totalDropMinutes: Math.round(twoDaysAgoMinutes - todayMinutes),
     suggestedMinutes: 20,
     longSessionCount: longHours.length,
     productiveWindowStart,
@@ -187,21 +188,26 @@ const INSIGHT_PATTERNS = [
     applies: (f) => f.decliningTrend,
     factsFor: (f) => ({
       twoDaysAgoMinutes: f.twoDaysAgoMinutes, yesterdayMinutes: f.yesterdayMinutes,
-      todayMinutes: f.todayMinutes, suggestedMinutes: f.suggestedMinutes,
+      todayMinutes: f.todayMinutes, totalDropMinutes: f.totalDropMinutes, suggestedMinutes: f.suggestedMinutes,
     }),
     // Two examples here on purpose: the first "...→ 0" case is clean enough
     // that a single example wasn't enough to stop the model from mangling a
     // messier real one (it said today's number was an "improvement" when it
     // was actually a third straight drop) — a second, non-zero-ending
     // example reinforces reading all three numbers as one declining run.
+    // totalDropMinutes is pre-computed and handed to it directly: telling the
+    // model "don't do arithmetic" wasn't enough on its own — it kept stating
+    // a "dropped by X minutes" summary anyway and got the subtraction wrong.
+    // Giving it the real number and showing it used correctly in both
+    // examples stops it from computing (and mis-computing) its own.
     examples: [
       {
-        stats: { twoDaysAgoMinutes: 90, yesterdayMinutes: 45, todayMinutes: 0, suggestedMinutes: 20 },
-        insight: "Your study time has dropped for 3 days straight (90 → 45 → 0 minutes) — even a quick 20-minute session today keeps your momentum alive.",
+        stats: { twoDaysAgoMinutes: 90, yesterdayMinutes: 45, todayMinutes: 0, totalDropMinutes: 90, suggestedMinutes: 20 },
+        insight: "Your study time has dropped 90 minutes over the last 3 days (90 → 45 → 0 minutes) — even a quick 20-minute session today keeps your momentum alive.",
       },
       {
-        stats: { twoDaysAgoMinutes: 70, yesterdayMinutes: 50, todayMinutes: 45, suggestedMinutes: 20 },
-        insight: "Your study time has slipped for 3 days running (70 → 50 → 45 minutes) — a 20-minute session today would help turn that around.",
+        stats: { twoDaysAgoMinutes: 70, yesterdayMinutes: 50, todayMinutes: 45, totalDropMinutes: 25, suggestedMinutes: 20 },
+        insight: "Your study time has dropped 25 minutes over the last 3 days (70 → 50 → 45 minutes) — a 20-minute session today would help turn that around.",
       },
     ],
   },
@@ -301,7 +307,7 @@ const generateOneInsight = async (pattern, facts) => {
   const examplesBlock = pattern.examples
     .map((ex, i) => `Example ${i + 1}\nStats: ${JSON.stringify(ex.stats)}\nInsight: ${ex.insight}`)
     .join("\n\n")
-  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy every number and time exactly as given — never invent, drop, or change them, and never convert between time formats (keep "18:45" as "18:45", not "6:45 PM").
+  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy every number and time exactly as given — never invent, drop, or change them, and never convert between time formats (keep "18:45" as "18:45", not "6:45 PM"). Never do arithmetic on the numbers yourself — do not state a total, sum, or difference (e.g. "dropped by X minutes") unless that exact number appears below; only reference the numbers you were given, as given.
 
 ${examplesBlock}
 
