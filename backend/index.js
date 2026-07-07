@@ -338,51 +338,76 @@ ORDER BY start_time
 // reintroduce the exact hallucination risk we just spent an afternoon
 // removing. These are keyed to the same pattern names as INSIGHT_PATTERNS so
 // the "which situation is the student in" logic isn't duplicated.
+// Grounded in Dunlosky et al. (2013), "Improving Students' Learning With
+// Effective Learning Techniques" (Psychological Science in the Public
+// Interest, 14(1), 4-58) — the field's reference review, ranking 10 study
+// techniques by evidence strength — plus learningscientists.org and
+// retrievalpractice.org, which translate that same research into practical
+// advice. Practice testing and distributed practice are rated highest;
+// rereading/highlighting are rated low despite being the most commonly used,
+// which is why several tips gently redirect toward the stronger techniques.
 const DAILY_TIPS = {
   decliningTrend: [
     "Struggling to restart? Commit to just 10 minutes — momentum often takes over once you begin.",
     "A short session today beats a long one tomorrow that never happens. Aim small and consistent.",
+    "Losing steam? Try low-effort retrieval practice: close your notes and jot down whatever you remember. It counts, and it rebuilds the habit.",
   ],
   productiveWindow: [
     "Block your most productive hours in your calendar and treat them as non-negotiable, like a meeting.",
     "Save your hardest material for your peak-focus window — easy review can wait for low-energy hours.",
+    "In a long focus block, interleave two related topics instead of drilling one — mixing them improves how well you tell them apart later.",
   ],
   weekOverWeek: [
     "Momentum compounds — a good week often makes the next one easier. Keep the streak alive.",
     "Small, consistent improvements beat occasional big pushes. Keep stacking good weeks.",
+    "This is what distributed practice looks like — spreading study across days works better than cramming it into one.",
   ],
   perfectWeek: [
-    "Great consistency! Try mixing in active recall or spaced repetition to make sessions even more effective.",
+    "Great consistency! Try self-explanation: as you go, pause and explain out loud why each step follows from the last.",
     "You're on a perfect streak — protect it, but don't be afraid to rest fully on your day off too.",
+    "With a routine this solid, elaborative interrogation pays off: for each fact, ask yourself \"why is this true?\" and try to answer it.",
   ],
   consistencyProjection: [
     "You're close to a full week — even a 15-minute session on an off-day counts toward consistency.",
     "Consistency beats intensity. A short daily habit compounds faster than sporadic marathon sessions.",
+    "Spreading sessions across more days (distributed practice) beats the same total time in fewer, longer ones — you're already set up for it.",
   ],
   usualTime: [
     "Studying at the same time each day builds a habit loop — your brain starts to expect and prepare for it.",
+    "Start today's session by testing yourself on yesterday's material before moving on — that quick retrieval pass is worth more than rereading it.",
   ],
   noDataYet: [
     "Getting started is the hardest part — a single 10-minute session today is enough to break the ice.",
     "Tip: the Pomodoro technique (25 min focus, 5 min break) is a great way to ease into a new study habit.",
+    "From the start, test yourself instead of just rereading — practice testing is one of the two most well-supported study techniques in the research.",
   ],
   general: [
-    "Active recall (testing yourself) beats passive rereading — try closing your notes and recalling the key points.",
-    "Spaced repetition — reviewing material a few days after first learning it — locks it into long-term memory far better than cramming.",
-    "Explain what you just studied out loud, as if teaching someone else. Gaps in your explanation reveal gaps in understanding.",
+    "Practice testing beats rereading: close your notes and try to recall the material before you check it — the research consistently ranks this as the single most effective study technique.",
+    "Distributed practice: the same total study time spread across several days beats one long cramming session, for almost any subject.",
+    "Interleaving: mix related topics or problem types in one session instead of blocking them separately — it feels harder but improves your ability to tell them apart later.",
+    "Elaborative interrogation: for any fact you're learning, ask yourself \"why is this true?\" and try to explain it — connecting new facts to reasons helps them stick.",
+    "Self-explanation: narrate your own reasoning as you work through a problem, out loud or in writing — it surfaces gaps before an exam does.",
+    "Highlighting and rereading feel productive but are rated among the weakest study techniques — swap time spent rereading for a quick self-test instead.",
+    "The keyword mnemonic — linking a new term to a vivid image or familiar word that sounds like it — is a fast way to lock in vocabulary or names.",
+    "For text-heavy material, try forming a mental image of what you're reading — imagery use is a small but real boost, especially for concrete content.",
+    "A short summary in your own words after each section helps — but pair it with self-testing later, since summarizing alone is a weaker technique on its own.",
     "Take real breaks: stand up, look away from screens, and let your brain consolidate what you just learned.",
-    "Interleave topics instead of studying one subject for hours straight — mixing related topics improves long-term retention.",
   ],
 }
 
-// Simple string hash so the same day + category always picks the same tip
-// (stable all day, changes at midnight) without needing to store anything.
+// FNV-1a hash so the same day + category always picks the same tip (stable
+// all day, changes at midnight) without needing to store anything. A plain
+// `hash*31 + charCode` mixes poorly for strings that differ by one
+// incrementing digit (i.e. consecutive dates) — it produced a repeating
+// 0,7,0,7,... pattern across real day-by-day testing. FNV-1a's per-byte
+// XOR-then-multiply avoids that.
 const pickStableIndex = (seed, length) => {
-  let hash = 0
+  let hash = 0x811c9dc5
   for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
+    hash ^= seed.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
   }
-  return hash % length
+  return (hash >>> 0) % length
 }
 
 app.get("/api/tips/daily", async (req, res) => {
