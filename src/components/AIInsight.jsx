@@ -40,23 +40,26 @@ const AIInsight = ({ refreshToken }) => {
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -4 }}
-      className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col justify-start"
+      className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col"
     >
-      {status === "loading" ? (
-        <div className="flex items-center gap-3 py-1.5">
-          <IconSparkle className="text-ts-accent shrink-0" size={16} />
-          <p className="text-sm text-ts-text-secondary">Thinking about your week…</p>
-        </div>
-      ) : (
-        <div className="divide-y divide-ts-border">
-          {insights.map((text, i) => (
-            <div key={i} className="flex items-center gap-3 py-1.5">
-              <IconSparkle className="text-ts-accent shrink-0" size={16} />
-              <p className="text-sm text-ts-text-secondary">{text}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      <h2 className="shrink-0 text-base font-semibold text-ts-text-primary mb-1">AI Insights</h2>
+      <div className="flex-1 flex flex-col justify-center">
+        {status === "loading" ? (
+          <div className="flex items-center gap-3 py-1.5">
+            <IconSparkle className="text-ts-accent shrink-0" size={16} />
+            <p className="text-sm text-ts-text-secondary">Thinking about your week…</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-ts-border">
+            {insights.map((text, i) => (
+              <div key={i} className="flex items-center gap-3 py-1.5">
+                <IconSparkle className="text-ts-accent shrink-0" size={16} />
+                <p className="text-sm text-ts-text-secondary">{text}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </motion.div>
   )
 }
