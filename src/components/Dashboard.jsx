@@ -281,19 +281,9 @@ const Dashboard = () => {
                       <div className="shrink-0 text-right">
                         {active ? (
                           <span
-                            className="flex items-center gap-1.5 text-[11px] font-semibold"
+                            className="text-[11px] font-semibold animate-pulse"
                             style={{ color: 'var(--color-ts-success)' }}
                           >
-                            <span className="relative flex h-1.5 w-1.5">
-                              <span
-                                className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                                style={{ background: 'var(--color-ts-success)' }}
-                              />
-                              <span
-                                className="relative inline-flex h-1.5 w-1.5 rounded-full"
-                                style={{ background: 'var(--color-ts-success)' }}
-                              />
-                            </span>
                             Live
                           </span>
                         ) : (

@@ -36,9 +36,15 @@ app.post("/api/scan", async (req, res) => {
 });
 
 app.get("/api/sessions", async (req, res) => {
-  const result = await pool.query(
-    "SELECT * FROM sessions ORDER BY start_time DESC",
-  );
+  // Sub-minute sessions are near-always an accidental double-tap, not real
+  // study time — excluded here (and from every stats/insight query below)
+  // rather than at scan-time, since duration is only known once a session
+  // closes. Still-open sessions are always shown regardless of elapsed time.
+  const result = await pool.query(`
+SELECT * FROM sessions
+WHERE end_time IS NULL OR EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
+ORDER BY start_time DESC
+  `);
   res.json(result.rows);
 });
 
@@ -65,6 +71,7 @@ FROM generate_series(
 LEFT JOIN sessions s
   ON DATE(s.start_time AT TIME ZONE 'Europe/Athens') = d::date
   AND s.end_time IS NOT NULL
+  AND EXTRACT(EPOCH FROM (s.end_time - s.start_time)) >= 60
 GROUP BY d
 ORDER BY d
   `);
@@ -355,6 +362,7 @@ app.get("/api/insights", async (req, res) => {
 SELECT start_time, end_time
 FROM sessions
 WHERE end_time IS NOT NULL
+  AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
   AND start_time >= NOW() - INTERVAL '14 days'
 ORDER BY start_time
     `);
@@ -465,6 +473,7 @@ app.get("/api/tips/daily", async (req, res) => {
 SELECT start_time, end_time
 FROM sessions
 WHERE end_time IS NOT NULL
+  AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
   AND start_time >= NOW() - INTERVAL '14 days'
 ORDER BY start_time
     `);
