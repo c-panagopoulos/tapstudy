@@ -220,7 +220,7 @@ const Dashboard = () => {
             <motion.div
               variants={fadeUp}
               whileHover={{ y: -4 }}
-              className="bg-ts-surface border border-ts-border rounded-2xl p-5"
+              className="bg-ts-surface border border-ts-border rounded-2xl pt-5 px-5 pb-2"
             >
               <h2 className="text-base font-semibold text-ts-text-primary mb-1">
                 Study time per day
