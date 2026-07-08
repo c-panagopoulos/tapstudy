@@ -157,11 +157,11 @@ const Dashboard = () => {
 
         <motion.div
           variants={stagger(0.15)}
-          className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)_320px] gap-6 items-start"
+          className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)_320px] gap-6 items-start"
         >
           <motion.div
             variants={stagger(0.1)}
-            className="flex flex-col gap-3 lg:h-[var(--sidebar-h,auto)]"
+            className="flex flex-col gap-3 xl:h-[var(--sidebar-h,auto)]"
             style={leftColHeight ? { '--sidebar-h': `${leftColHeight}px` } : undefined}
           >
             <div className="shrink-0">
@@ -241,7 +241,7 @@ const Dashboard = () => {
             variants={fadeUp}
             whileHover={{ y: -4 }}
             id="sessions"
-            className="bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
+            className="bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] xl:h-[var(--sessions-h,400px)]"
             style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
           >
             <div className="flex items-center justify-between mb-2 shrink-0">
