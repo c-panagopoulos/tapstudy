@@ -31,7 +31,7 @@ const DailyTip = ({ refreshToken }) => {
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -4 }}
-      className="flex items-center gap-3 bg-ts-surface border border-ts-border rounded-2xl px-5 py-3"
+      className="flex items-center gap-3 bg-ts-surface border border-ts-border rounded-2xl px-5 py-4"
     >
       <IconBulb className="text-ts-accent shrink-0" size={16} />
       <p className="text-sm text-ts-text-secondary">{tip}</p>

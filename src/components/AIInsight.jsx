@@ -40,7 +40,7 @@ const AIInsight = ({ refreshToken }) => {
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -4 }}
-      className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-2 flex flex-col justify-center"
+      className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col justify-start"
     >
       {status === "loading" ? (
         <div className="flex items-center gap-3 py-1.5">
