@@ -103,7 +103,11 @@ const buildInsightFacts = (sessions) => {
   }
   const currentWeekStart = daysAgo(6)   // today + 6 days back = a 7-day window
   const previousWeekStart = daysAgo(13)
-  const previousWeekEnd = daysAgo(7)
+  // Exclusive upper bound must equal currentWeekStart, not daysAgo(7) — the
+  // old value silently dropped daysAgo(7) from both windows (it's < the
+  // exclusive bound but also < currentWeekStart), undercounting the
+  // previous week by a day and inflating the week-over-week delta.
+  const previousWeekEnd = currentWeekStart
 
   const currentWeek = { days: new Set(), durations: [], startHours: [] }
   const previousWeek = { days: new Set() }
