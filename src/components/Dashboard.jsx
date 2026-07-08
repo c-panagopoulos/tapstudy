@@ -129,7 +129,7 @@ const Dashboard = () => {
   return (
     <div className="relative z-0 min-h-screen bg-ts-bg p-6 flex flex-col justify-center">
       <motion.div
-        className="max-w-7xl mx-auto space-y-6 w-full"
+        className="max-w-[1440px] mx-auto space-y-6 w-full"
         variants={stagger(0.15)}
         initial="hidden"
         animate="visible"
@@ -157,11 +157,19 @@ const Dashboard = () => {
 
         <motion.div
           variants={stagger(0.15)}
-          className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_320px] gap-6 items-start"
+          className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)_320px] gap-6 items-start"
         >
-          <motion.div variants={stagger(0.1)} className="space-y-3">
-            <DailyTip refreshToken={insightsToken} />
-            <AIInsight refreshToken={insightsToken} />
+          <motion.div
+            variants={stagger(0.1)}
+            className="flex flex-col gap-3 lg:h-[var(--sidebar-h,auto)]"
+            style={leftColHeight ? { '--sidebar-h': `${leftColHeight}px` } : undefined}
+          >
+            <div className="shrink-0">
+              <DailyTip refreshToken={insightsToken} />
+            </div>
+            <div className="flex-1 min-h-0">
+              <AIInsight refreshToken={insightsToken} />
+            </div>
           </motion.div>
 
           <motion.div variants={stagger(0.12)} ref={leftColRef} className="space-y-6">

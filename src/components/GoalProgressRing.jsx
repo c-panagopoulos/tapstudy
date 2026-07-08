@@ -7,7 +7,7 @@ const GoalProgressRing = ({ current, goal, label }) => {
   const data = [{ value: pct, fill: 'var(--color-ts-accent)' }]
 
   return (
-    <div className="h-full bg-ts-surface border border-ts-border rounded-[10px] p-2.5 flex flex-col transition-transform duration-300 hover:-translate-y-1">
+    <div className="h-full bg-ts-surface border border-ts-border rounded-[10px] p-3.5 flex flex-col transition-transform duration-300 hover:-translate-y-1">
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[12px] text-ts-text-muted">Daily goal</span>
         <IconTargetArrow className="text-ts-accent" size={14} />
