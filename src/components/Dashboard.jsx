@@ -129,7 +129,7 @@ const Dashboard = () => {
   return (
     <div className="relative z-0 min-h-screen bg-ts-bg p-6 flex flex-col justify-center">
       <motion.div
-        className="max-w-6xl mx-auto space-y-6 w-full"
+        className="max-w-7xl mx-auto space-y-6 w-full"
         variants={stagger(0.15)}
         initial="hidden"
         animate="visible"
@@ -155,13 +155,16 @@ const Dashboard = () => {
           </div>
         </motion.div>
 
-        <motion.div variants={stagger(0.1)} className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <DailyTip refreshToken={insightsToken} />
-          <AIInsight refreshToken={insightsToken} />
-        </motion.div>
+        <motion.div
+          variants={stagger(0.15)}
+          className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)_320px] gap-6 items-start"
+        >
+          <motion.div variants={stagger(0.1)} className="space-y-3">
+            <DailyTip refreshToken={insightsToken} />
+            <AIInsight refreshToken={insightsToken} />
+          </motion.div>
 
-        <motion.div variants={stagger(0.15)} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          <motion.div variants={stagger(0.12)} ref={leftColRef} className="lg:col-span-2 space-y-6">
+          <motion.div variants={stagger(0.12)} ref={leftColRef} className="space-y-6">
             <motion.div variants={stagger(0.07)} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
               <motion.div variants={fadeLeft}>
                 <GoalProgressRing
@@ -230,7 +233,7 @@ const Dashboard = () => {
             variants={fadeUp}
             whileHover={{ y: -4 }}
             id="sessions"
-            className="lg:col-span-1 bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
+            className="bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] lg:h-[var(--sessions-h,400px)]"
             style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
           >
             <div className="flex items-center justify-between mb-2 shrink-0">
