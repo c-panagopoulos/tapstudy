@@ -41,19 +41,19 @@ const SimpleBarChart = (props) => {
           dataKey="day"
           tickFormatter={formatDate}
           stroke="var(--color-ts-border-strong)"
-          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 9.5 }}
+          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
         />
         <YAxis
-          width={46}
+          width={50}
           stroke="var(--color-ts-border-strong)"
-          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 9.5 }}
+          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
           label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: 'var(--color-ts-text-faint)' }}
         />
         <Tooltip
           cursor={{ fill: 'rgba(232, 147, 95, 0.08)' }}
           content={<ChartTooltip />}
         />
-        <Bar dataKey="total_hours" name="Hours studied" fill="var(--color-ts-accent)" radius={[6, 6, 0, 0]}>
+        <Bar dataKey="total_hours" name="Hours studied" fill="var(--color-ts-accent)" radius={[9, 9, 0, 0]}>
           {data.map((entry, index) => (
             <Cell key={entry.day} fillOpacity={index === data.length - 1 ? 1 : 0.85} />
           ))}

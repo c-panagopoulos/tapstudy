@@ -225,7 +225,7 @@ const Dashboard = () => {
               <h2 className="text-base font-semibold text-ts-text-primary mb-1">
                 Study time per day
               </h2>
-              <p className="text-xs text-ts-text-faint mb-2">Last 7 days</p>
+              <p className="text-xs text-ts-text-faint mb-5">Last 7 days</p>
               {dailyStatsLoaded && dailyStats.length === 0 ? (
                 <EmptyState
                   title="No study time recorded yet"
