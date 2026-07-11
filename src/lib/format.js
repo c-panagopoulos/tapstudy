@@ -54,7 +54,7 @@ export const computeStats = (dailyStats, liveMinutesToday = 0) => {
 
   let streak = 0
   const streakCursor = new Date(`${today}T00:00:00Z`)
-  if (!minutesByDay.has(today)) streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
+  if ((minutesByDay.get(today) || 0) === 0) streakCursor.setUTCDate(streakCursor.getUTCDate() - 1)
   while (true) {
     const key = streakCursor.toISOString().slice(0, 10)
     if ((minutesByDay.get(key) || 0) > 0) {
