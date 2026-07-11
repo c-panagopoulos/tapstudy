@@ -97,6 +97,20 @@ const formatHourDecimal = (hourDecimal) => {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
+// Prose-friendly duration formatting for insight text — same "Xh Ym" / "Ym"
+// scheme as formatHoursMinutes on the frontend (src/lib/format.js), so a
+// duration reads the same in an AI insight as it does in the stat cards
+// right next to it, and a multi-hour session never shows up as an odd
+// "578 minutes". Pre-formatted here for the same reason every other number
+// is precomputed: the model only ever copies a string, never converts one.
+const formatMinutesForProse = (minutes) => {
+  const totalMinutes = Math.round(minutes)
+  const h = Math.floor(totalMinutes / 60)
+  const m = totalMinutes % 60
+  if (h === 0) return `${m}m`
+  return `${h}h ${m}m`
+}
+
 // Pulls raw sessions (not the daily-aggregated view /api/stats/daily uses)
 // so we can look at time-of-day and session length, and compares this
 // 7-day window against the previous one for a week-over-week read.
@@ -182,13 +196,19 @@ const buildInsightFacts = (sessions) => {
     consistencyDeltaPct: Math.abs(consistencyPct - prevConsistencyPct),
     sessionCount: currentWeek.durations.length,
     weeklyTotalMinutes: Math.round(currentWeek.durations.reduce((a, b) => a + b, 0)),
+    weeklyTotalDuration: formatMinutesForProse(currentWeek.durations.reduce((a, b) => a + b, 0)),
     avgSessionMinutes: avgSessionMinutes === null ? null : Math.round(avgSessionMinutes),
+    avgSessionDuration: avgSessionMinutes === null ? null : formatMinutesForProse(avgSessionMinutes),
     avgStartTime: avgStartHour === null ? null : formatHourDecimal(avgStartHour),
     decliningTrend,
     twoDaysAgoMinutes: Math.round(twoDaysAgoMinutes),
     yesterdayMinutes: Math.round(yesterdayMinutes),
     todayMinutes: Math.round(todayMinutes),
     totalDropMinutes: Math.round(twoDaysAgoMinutes - todayMinutes),
+    twoDaysAgoDuration: formatMinutesForProse(twoDaysAgoMinutes),
+    yesterdayDuration: formatMinutesForProse(yesterdayMinutes),
+    todayDuration: formatMinutesForProse(todayMinutes),
+    totalDropDuration: formatMinutesForProse(twoDaysAgoMinutes - todayMinutes),
     suggestedMinutes: 20,
     longSessionCount: longHours.length,
     productiveWindowStart,
@@ -207,27 +227,31 @@ const INSIGHT_PATTERNS = [
     key: "decliningTrend",
     applies: (f) => f.decliningTrend,
     factsFor: (f) => ({
-      twoDaysAgoMinutes: f.twoDaysAgoMinutes, yesterdayMinutes: f.yesterdayMinutes,
-      todayMinutes: f.todayMinutes, totalDropMinutes: f.totalDropMinutes, suggestedMinutes: f.suggestedMinutes,
+      twoDaysAgo: f.twoDaysAgoDuration, yesterday: f.yesterdayDuration,
+      today: f.todayDuration, totalDrop: f.totalDropDuration, suggestedMinutes: f.suggestedMinutes,
     }),
     // Two examples here on purpose: the first "...→ 0" case is clean enough
     // that a single example wasn't enough to stop the model from mangling a
     // messier real one (it said today's number was an "improvement" when it
     // was actually a third straight drop) — a second, non-zero-ending
     // example reinforces reading all three numbers as one declining run.
-    // totalDropMinutes is pre-computed and handed to it directly: telling the
+    // totalDrop is pre-computed and handed to it directly: telling the
     // model "don't do arithmetic" wasn't enough on its own — it kept stating
     // a "dropped by X minutes" summary anyway and got the subtraction wrong.
-    // Giving it the real number and showing it used correctly in both
-    // examples stops it from computing (and mis-computing) its own.
+    // Giving it the real value and showing it used correctly in both
+    // examples stops it from computing (and mis-computing) its own. The
+    // second example is deliberately hour-scale (not just >60 minutes but a
+    // realistic "forgot to tap out" case) — a single sub-hour example wasn't
+    // enough to stop the model from reverting to raw minutes once a number
+    // crossed 60.
     examples: [
       {
-        stats: { twoDaysAgoMinutes: 90, yesterdayMinutes: 45, todayMinutes: 0, totalDropMinutes: 90, suggestedMinutes: 20 },
-        insight: "Your study time has dropped 90 minutes over the last 3 days (90 → 45 → 0 minutes) — even a quick 20-minute session today keeps your momentum alive.",
+        stats: { twoDaysAgo: "1h 30m", yesterday: "45m", today: "0m", totalDrop: "1h 30m", suggestedMinutes: 20 },
+        insight: "Your study time has dropped 1h 30m over the last 3 days (1h 30m → 45m → 0m) — even a quick 20-minute session today keeps your momentum alive.",
       },
       {
-        stats: { twoDaysAgoMinutes: 70, yesterdayMinutes: 50, todayMinutes: 45, totalDropMinutes: 25, suggestedMinutes: 20 },
-        insight: "Your study time has dropped 25 minutes over the last 3 days (70 → 50 → 45 minutes) — a 20-minute session today would help turn that around.",
+        stats: { twoDaysAgo: "5h 23m", yesterday: "1h 4m", today: "12m", totalDrop: "5h 11m", suggestedMinutes: 20 },
+        insight: "Your study time has dropped 5h 11m over the last 3 days (5h 23m → 1h 4m → 12m) — even a quick 20-minute session today can help you regain momentum.",
       },
     ],
   },
@@ -266,11 +290,15 @@ const INSIGHT_PATTERNS = [
   {
     key: "perfectWeek",
     applies: (f) => f.activeDays === 7,
-    factsFor: (f) => ({ avgSessionMinutes: f.avgSessionMinutes, avgStartTime: f.avgStartTime }),
+    factsFor: (f) => ({ avgSessionDuration: f.avgSessionDuration, avgStartTime: f.avgStartTime }),
     examples: [
       {
-        stats: { avgSessionMinutes: 58, avgStartTime: "18:45" },
-        insight: "A perfect 7-day study streak, usually kicking off around 18:45 for about 58 minutes at a time — excellent consistency!",
+        stats: { avgSessionDuration: "58m", avgStartTime: "18:45" },
+        insight: "A perfect 7-day study streak, usually kicking off around 18:45 for about 58m at a time — excellent consistency!",
+      },
+      {
+        stats: { avgSessionDuration: "1h 20m", avgStartTime: "09:15" },
+        insight: "A perfect 7-day study streak, usually kicking off around 09:15 for about 1h 20m at a time — excellent consistency!",
       },
     ],
   },
@@ -290,11 +318,15 @@ const INSIGHT_PATTERNS = [
   {
     key: "usualTime",
     applies: (f) => f.sessionCount >= 3 && f.avgStartTime !== null,
-    factsFor: (f) => ({ avgStartTime: f.avgStartTime, avgSessionMinutes: f.avgSessionMinutes }),
+    factsFor: (f) => ({ avgStartTime: f.avgStartTime, avgSessionDuration: f.avgSessionDuration }),
     examples: [
       {
-        stats: { avgStartTime: "18:30", avgSessionMinutes: 52 },
-        insight: "You usually settle in around 18:30 for sessions averaging 52 minutes — a solid, predictable rhythm.",
+        stats: { avgStartTime: "18:30", avgSessionDuration: "52m" },
+        insight: "You usually settle in around 18:30 for sessions averaging 52m — a solid, predictable rhythm.",
+      },
+      {
+        stats: { avgStartTime: "13:44", avgSessionDuration: "3h 36m" },
+        insight: "You usually settle in around 13:44 for sessions averaging 3h 36m — a solid, predictable rhythm.",
       },
     ],
   },
@@ -312,11 +344,15 @@ const INSIGHT_PATTERNS = [
   {
     key: "weeklySummary",
     applies: (f) => f.sessionCount > 0, // guaranteed filler, but noDataYet covers the zero case better
-    factsFor: (f) => ({ activeDays: f.activeDays, weeklyTotalMinutes: f.weeklyTotalMinutes }),
+    factsFor: (f) => ({ activeDays: f.activeDays, weeklyTotalDuration: f.weeklyTotalDuration }),
     examples: [
       {
-        stats: { activeDays: 3, weeklyTotalMinutes: 120 },
-        insight: "You've put in 120 minutes across 3 study days this week — steady progress.",
+        stats: { activeDays: 3, weeklyTotalDuration: "2h 0m" },
+        insight: "You've put in 2h 0m across 3 study days this week — steady progress.",
+      },
+      {
+        stats: { activeDays: 2, weeklyTotalDuration: "10h 49m" },
+        insight: "You've put in 10h 49m across 2 study days this week — steady progress.",
       },
     ],
   },
