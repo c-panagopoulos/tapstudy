@@ -152,6 +152,24 @@ const buildInsightFacts = (sessions) => {
 
   const activeDays = currentWeek.days.size
   const prevActiveDays = previousWeek.days.size
+
+  // Consistency percentages should be "active days out of days the app was
+  // actually in use," not always out of 7 — a brand-new tracker started
+  // 3 days ago hasn't "missed" the 4 days before it existed. Only shrink the
+  // window when there's no session earlier than currentWeekStart to prove
+  // the app was already running before this window began; once any history
+  // predates the window, it's a fully real 7-day window again.
+  const hasEarlierHistory = sessions.some((s) => {
+    const d = new Date(`${athensDayKey(new Date(s.start_time))}T00:00:00Z`)
+    return d < currentWeekStart
+  })
+  let windowDays = 7
+  if (!hasEarlierHistory && currentWeek.days.size > 0) {
+    const earliestActiveDay = [...currentWeek.days].sort()[0]
+    const earliestDate = new Date(`${earliestActiveDay}T00:00:00Z`)
+    windowDays = Math.min(7, Math.round((todayDate - earliestDate) / 86400000) + 1)
+  }
+
   const avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null
   const avgStartHour = avg(currentWeek.startHours)
   const avgSessionMinutes = avg(currentWeek.durations)
@@ -186,12 +204,13 @@ const buildInsightFacts = (sessions) => {
   // is pre-computed here, never left for the model to add/subtract itself —
   // small models are unreliable at arithmetic, so it should only ever need
   // to copy a number, never compute one.
-  const consistencyPct = Math.round((activeDays / 7) * 100)
+  const consistencyPct = Math.round((activeDays / windowDays) * 100)
   const prevConsistencyPct = Math.round((prevActiveDays / 7) * 100)
   return {
     activeDays,
+    windowDays,
     consistencyPct,
-    nextConsistencyPct: Math.round(((activeDays + 1) / 7) * 100),
+    nextConsistencyPct: Math.round(((activeDays + 1) / windowDays) * 100),
     prevConsistencyPct,
     consistencyDeltaPct: Math.abs(consistencyPct - prevConsistencyPct),
     sessionCount: currentWeek.durations.length,
@@ -289,29 +308,42 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "perfectWeek",
-    applies: (f) => f.activeDays === 7,
-    factsFor: (f) => ({ avgSessionDuration: f.avgSessionDuration, avgStartTime: f.avgStartTime }),
+    // windowDays >= 4 so a brand-new tracker's first 1-2 days can't call
+    // themselves a "perfect streak" — the window shrinks to actual days of
+    // use (see windowDays above), so this only fires once that's meaningful.
+    applies: (f) => f.activeDays === f.windowDays && f.windowDays >= 4,
+    factsFor: (f) => ({
+      windowDays: f.windowDays, avgSessionDuration: f.avgSessionDuration, avgStartTime: f.avgStartTime,
+    }),
     examples: [
       {
-        stats: { avgSessionDuration: "58m", avgStartTime: "18:45" },
+        stats: { windowDays: 7, avgSessionDuration: "58m", avgStartTime: "18:45" },
         insight: "A perfect 7-day study streak, usually kicking off around 18:45 for about 58m at a time — excellent consistency!",
       },
       {
-        stats: { avgSessionDuration: "1h 20m", avgStartTime: "09:15" },
-        insight: "A perfect 7-day study streak, usually kicking off around 09:15 for about 1h 20m at a time — excellent consistency!",
+        stats: { windowDays: 4, avgSessionDuration: "1h 20m", avgStartTime: "09:15" },
+        insight: "A perfect 4-day study streak, usually kicking off around 09:15 for about 1h 20m at a time — excellent consistency!",
       },
     ],
   },
   {
     key: "consistencyProjection",
-    applies: (f) => f.activeDays >= 3 && f.activeDays <= 6,
+    // windowDays (not always 7) shrinks to actual days of app use for a
+    // brand-new tracker — see windowDays above — so a 3-day-old app doesn't
+    // get told it "missed" days before it existed.
+    applies: (f) => f.windowDays >= 2 && f.activeDays >= 1 && f.activeDays < f.windowDays,
     factsFor: (f) => ({
-      activeDays: f.activeDays, consistencyPct: f.consistencyPct, nextConsistencyPct: f.nextConsistencyPct,
+      activeDays: f.activeDays, windowDays: f.windowDays,
+      consistencyPct: f.consistencyPct, nextConsistencyPct: f.nextConsistencyPct,
     }),
     examples: [
       {
-        stats: { activeDays: 4, consistencyPct: 57, nextConsistencyPct: 71 },
+        stats: { activeDays: 4, windowDays: 7, consistencyPct: 57, nextConsistencyPct: 71 },
         insight: "You've studied on 4 of the last 7 days (57% consistency) — one more study day would raise that to 71%!",
+      },
+      {
+        stats: { activeDays: 2, windowDays: 3, consistencyPct: 67, nextConsistencyPct: 100 },
+        insight: "You've studied on 2 of the last 3 days (67% consistency) — one more study day would raise that to 100%!",
       },
     ],
   },
