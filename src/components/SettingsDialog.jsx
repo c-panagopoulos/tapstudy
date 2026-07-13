@@ -75,7 +75,7 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
               min="0"
               value={goal}
               onChange={(e) => setGoal(Number(e.target.value))}
-              className="bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
+              className="w-24 bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
           </label>
           <label className="flex flex-col gap-1.5">
@@ -85,7 +85,7 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
               min="0"
               value={minimum}
               onChange={(e) => setMinimum(Number(e.target.value))}
-              className="bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
+              className="w-24 bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
           </label>
         </div>
