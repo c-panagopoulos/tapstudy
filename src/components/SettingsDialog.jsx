@@ -11,22 +11,52 @@ import {
 } from "./animate-ui/components/radix/dialog"
 import { Button } from "./ui/button"
 
+const MAX_MINUTES = 24 * 60 // a day is the only sane upper bound for a daily target
+
+// Digits only, clamped to 24h — keeps state always valid so there's nothing
+// to reject at save time, rather than accepting bad input and erroring later.
+const sanitizeMinutes = (raw) => {
+  const digits = raw.replace(/\D/g, "")
+  if (digits === "") return ""
+  return String(Math.min(MAX_MINUTES, Number(digits)))
+}
+
+const inputClassName =
+  "w-24 text-center bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+
 // Local edit buffer only re-syncs from props when the dialog opens, so
 // re-opening after a cancel always starts from the last saved values
 // instead of whatever was typed (but not saved) last time it was open.
 const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
   const [open, setOpen] = useState(false)
   const [prevOpen, setPrevOpen] = useState(open)
-  const [goal, setGoal] = useState(dailyGoalMinutes)
-  const [minimum, setMinimum] = useState(dailyMinimumMinutes)
+  const [goal, setGoal] = useState(String(dailyGoalMinutes))
+  const [minimum, setMinimum] = useState(String(dailyMinimumMinutes))
   const [saving, setSaving] = useState(false)
 
   if (open !== prevOpen) {
     setPrevOpen(open)
     if (open) {
-      setGoal(dailyGoalMinutes)
-      setMinimum(dailyMinimumMinutes)
+      setGoal(String(dailyGoalMinutes))
+      setMinimum(String(dailyMinimumMinutes))
     }
+  }
+
+  // The Animate UI dialog's focus trap doesn't advance on Tab (confirmed:
+  // clicking each field works fine, only keyboard Tab gets stuck on the
+  // first element) — cycle focus ourselves among the dialog's actual
+  // interactive elements rather than patch the vendored component.
+  const handleContentKeyDown = (e) => {
+    if (e.key !== "Tab") return
+    const focusable = Array.from(
+      e.currentTarget.querySelectorAll('input, button:not([data-slot="dialog-close"])')
+    )
+    const currentIndex = focusable.indexOf(document.activeElement)
+    if (currentIndex === -1) return
+    e.preventDefault()
+    const delta = e.shiftKey ? -1 : 1
+    const nextIndex = (currentIndex + delta + focusable.length) % focusable.length
+    focusable[nextIndex].focus()
   }
 
   const handleSave = async () => {
@@ -35,7 +65,10 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dailyGoalMinutes: goal, dailyMinimumMinutes: minimum }),
+        body: JSON.stringify({
+          dailyGoalMinutes: goal === "" ? 0 : Number(goal),
+          dailyMinimumMinutes: minimum === "" ? 0 : Number(minimum),
+        }),
       })
       if (!res.ok) throw new Error('save failed')
       const data = await res.json()
@@ -59,7 +92,7 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
           <Settings size={16} />
         </button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent onKeyDown={handleContentKeyDown}>
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription>
@@ -71,28 +104,30 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
           <label className="flex flex-col gap-1.5">
             <span className="text-sm text-ts-text-secondary">Daily goal (minutes)</span>
             <input
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               value={goal}
-              onChange={(e) => setGoal(Number(e.target.value))}
-              className="w-24 bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              onChange={(e) => setGoal(sanitizeMinutes(e.target.value))}
+              className={inputClassName}
             />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-sm text-ts-text-secondary">Daily minimum (minutes)</span>
             <input
-              type="number"
-              min="0"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               value={minimum}
-              onChange={(e) => setMinimum(Number(e.target.value))}
-              className="w-24 bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              onChange={(e) => setMinimum(sanitizeMinutes(e.target.value))}
+              className={inputClassName}
             />
           </label>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button onClick={handleSave} disabled={saving}>
+        <DialogFooter className="sm:justify-center">
+          <Button variant="outline" className="px-5" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button className="px-5" onClick={handleSave} disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
           </Button>
         </DialogFooter>
