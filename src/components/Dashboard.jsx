@@ -10,6 +10,7 @@ import AnimatedDuration from "./AnimatedDuration"
 import EmptyState from "./EmptyState"
 import StatCard from "./StatCard"
 import Footer from "./Footer"
+import SettingsDialog from "./SettingsDialog"
 import TapRippleLogo from "./TapRippleLogo"
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
@@ -157,6 +158,14 @@ const Dashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <SettingsDialog
+              dailyGoalMinutes={dailyGoalMinutes}
+              dailyMinimumMinutes={dailyMinimumMinutes}
+              onSaved={(data) => {
+                setDailyGoalMinutes(data.dailyGoalMinutes)
+                setDailyMinimumMinutes(data.dailyMinimumMinutes)
+              }}
+            />
             <button
               onClick={toggleSession}
               className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity"

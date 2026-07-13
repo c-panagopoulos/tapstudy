@@ -13,6 +13,19 @@ app.listen(port, '0.0.0.0', () => {
 })
 
 app.use(cors());
+app.use(express.json());
+
+// Self-healing for containers created before the settings table existed —
+// schema.sql only runs on a brand-new Postgres data dir, so this covers
+// anyone upgrading an already-running deployment without a manual migration.
+pool.query(`
+CREATE TABLE IF NOT EXISTS settings (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  daily_goal_minutes INTEGER NOT NULL,
+  daily_minimum_minutes INTEGER NOT NULL,
+  CONSTRAINT settings_singleton CHECK (id = 1)
+)
+`).catch((err) => console.error('[startup] failed to ensure settings table:', err.message))
 
 app.post("/api/scan", async (req, res) => {
   const openSession = await pool.query(
@@ -48,11 +61,51 @@ ORDER BY start_time DESC
   res.json(result.rows);
 });
 
-app.get("/api/settings", (req, res) => {
+app.get("/api/settings", async (req, res) => {
+  let result = await pool.query(
+    "SELECT daily_goal_minutes, daily_minimum_minutes FROM settings WHERE id = 1"
+  );
+
+  // First run: nothing saved yet, so seed the row from the env vars (or
+  // their fallback) and persist it — every request after this one reads
+  // straight from the DB, so the env vars stop mattering once this exists.
+  if (result.rows.length === 0) {
+    const dailyGoalMinutes = Number(process.env.DAILY_GOAL_MINUTES) || 120;
+    const dailyMinimumMinutes = Number(process.env.DAILY_MINIMUM_MINUTES) || 20;
+    result = await pool.query(
+      `INSERT INTO settings (id, daily_goal_minutes, daily_minimum_minutes)
+       VALUES (1, $1, $2)
+       RETURNING daily_goal_minutes, daily_minimum_minutes`,
+      [dailyGoalMinutes, dailyMinimumMinutes]
+    );
+  }
+
   res.json({
-    dailyGoalMinutes: Number(process.env.DAILY_GOAL_MINUTES) || 0,
-    dailyMinimumMinutes: Number(process.env.DAILY_MINIMUM_MINUTES) || 0,
+    dailyGoalMinutes: result.rows[0].daily_goal_minutes,
+    dailyMinimumMinutes: result.rows[0].daily_minimum_minutes,
   });
+});
+
+app.post("/api/settings", async (req, res) => {
+  const dailyGoalMinutes = Math.round(Number(req.body.dailyGoalMinutes));
+  const dailyMinimumMinutes = Math.round(Number(req.body.dailyMinimumMinutes));
+
+  if (
+    !Number.isFinite(dailyGoalMinutes) || dailyGoalMinutes < 0 ||
+    !Number.isFinite(dailyMinimumMinutes) || dailyMinimumMinutes < 0
+  ) {
+    return res.status(400).json({ error: "dailyGoalMinutes and dailyMinimumMinutes must be non-negative numbers" });
+  }
+
+  await pool.query(
+    `INSERT INTO settings (id, daily_goal_minutes, daily_minimum_minutes)
+     VALUES (1, $1, $2)
+     ON CONFLICT (id) DO UPDATE
+       SET daily_goal_minutes = $1, daily_minimum_minutes = $2`,
+    [dailyGoalMinutes, dailyMinimumMinutes]
+  );
+
+  res.json({ dailyGoalMinutes, dailyMinimumMinutes });
 });
 
 // Allow-listed so the query string can't be used to ask for an arbitrary
