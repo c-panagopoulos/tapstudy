@@ -9,7 +9,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "./animate-ui/components/radix/dialog"
-import { Button } from "./ui/button"
 
 const MAX_MINUTES = 24 * 60 // a day is the only sane upper bound for a daily target
 
@@ -95,13 +94,11 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
       <DialogContent onKeyDown={handleContentKeyDown}>
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
-          <DialogDescription>
-            Set your daily study targets. Saved immediately, no restart needed.
-          </DialogDescription>
+          <DialogDescription>Set your daily study targets.</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-4 items-center">
+          <label className="flex flex-col items-center gap-1.5">
             <span className="text-sm text-ts-text-secondary">Daily goal (minutes)</span>
             <input
               type="text"
@@ -112,7 +109,7 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
               className={inputClassName}
             />
           </label>
-          <label className="flex flex-col gap-1.5">
+          <label className="flex flex-col items-center gap-1.5">
             <span className="text-sm text-ts-text-secondary">Daily minimum (minutes)</span>
             <input
               type="text"
@@ -126,10 +123,19 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
         </div>
 
         <DialogFooter className="sm:justify-center">
-          <Button variant="outline" className="px-5" onClick={() => setOpen(false)}>Cancel</Button>
-          <Button className="px-5" onClick={handleSave} disabled={saving}>
+          <button
+            onClick={() => setOpen(false)}
+            className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg border border-ts-border text-ts-text-secondary hover:text-ts-text-primary hover:border-ts-border-strong transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity disabled:opacity-50"
+          >
             {saving ? "Saving…" : "Save changes"}
-          </Button>
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
