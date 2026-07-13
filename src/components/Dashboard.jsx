@@ -24,7 +24,16 @@ const Dashboard = () => {
   const [dailyMinimumMinutes, setDailyMinimumMinutes] = useState(0)
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
-  const [chartRangeDays, setChartRangeDays] = useState(7)
+  // Persisted so the chart doesn't silently reset to 7D on every reload
+  // once someone has deliberately picked 30D/90D to look at a longer trend.
+  const [chartRangeDays, setChartRangeDays] = useState(() => {
+    const stored = Number(localStorage.getItem('tapstudy:chartRangeDays'))
+    return [7, 30, 90].includes(stored) ? stored : 7
+  })
+  const selectChartRange = (days) => {
+    setChartRangeDays(days)
+    localStorage.setItem('tapstudy:chartRangeDays', String(days))
+  }
 
   useEffect(() => {
     const el = leftColRef.current
@@ -232,7 +241,7 @@ const Dashboard = () => {
                   {[7, 30, 90].map((days) => (
                     <button
                       key={days}
-                      onClick={() => setChartRangeDays(days)}
+                      onClick={() => selectChartRange(days)}
                       className={`text-[11px] font-medium px-2.5 py-1 rounded-md transition-colors ${
                         chartRangeDays === days
                           ? 'bg-ts-accent text-ts-accent-text'
