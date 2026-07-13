@@ -1,6 +1,6 @@
 import { motion } from "motion/react"
 import { fadeUp } from "../lib/animations"
-import { IconReact, IconServer, IconDatabase, IconHome, IconContainer, IconCpu } from "./icons"
+import AboutDialog from "./AboutDialog"
 
 const GitHubIcon = () => (
   <svg width="18" height="18" viewBox="0 0 19 19" fill="currentColor">
@@ -14,15 +14,6 @@ const LinkedInIcon = () => (
   </svg>
 )
 
-const stack = [
-  { label: "React", Icon: IconReact },
-  { label: "Express", Icon: IconServer },
-  { label: "PostgreSQL", Icon: IconDatabase },
-  { label: "Docker", Icon: IconContainer },
-  { label: "Ollama", Icon: IconCpu },
-  { label: "Self-hosted", Icon: IconHome }
-]
-
 const buildTag = import.meta.env.VITE_BUILD_TAG
 
 const Footer = () => (
@@ -31,19 +22,11 @@ const Footer = () => (
     className="flex flex-col gap-3 border-t border-ts-border pt-4"
   >
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
-        <span className="text-[11px] text-ts-text-faint mr-1">Built with</span>
-        {stack.map(({ label, Icon }) => (
-          <span
-            key={label}
-            className="flex items-center gap-1.5 text-[11px] text-ts-text-muted bg-ts-surface rounded-full px-2.5 py-1"
-          >
-            <Icon size={12} />
-            {label}
-          </span>
-        ))}
-      </div>
+      <p className="text-[11px] text-ts-text-faint text-center sm:text-left">
+        Built with <span className="text-ts-accent">React, Express &amp; PostgreSQL</span> — self-hosted on Docker with local AI (Ollama).
+      </p>
       <div className="flex items-center gap-4">
+        <AboutDialog />
         <a
           href="https://github.com/c-panagopoulos"
           target="_blank"
