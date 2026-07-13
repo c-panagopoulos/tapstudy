@@ -52,9 +52,9 @@ const AIInsight = ({ refreshToken }) => {
             <p className="text-sm text-ts-text-secondary">Thinking about your week…</p>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col justify-between divide-y divide-ts-border">
+          <div className="flex-1 flex flex-col xl:justify-between divide-y divide-ts-border">
             {insights.map((text, i) => (
-              <div key={i} className="flex items-center gap-3 py-1.5">
+              <div key={i} className="flex items-center gap-3 py-3 xl:py-4">
                 <IconSparkle className="text-ts-accent shrink-0" size={16} />
                 <p className="text-sm text-ts-text-secondary">{text}</p>
               </div>
