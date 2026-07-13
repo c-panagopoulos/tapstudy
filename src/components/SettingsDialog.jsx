@@ -91,7 +91,7 @@ const SettingsDialog = ({ dailyGoalMinutes, dailyMinimumMinutes, onSaved }) => {
           <Settings size={16} />
         </button>
       </DialogTrigger>
-      <DialogContent onKeyDown={handleContentKeyDown}>
+      <DialogContent onKeyDown={handleContentKeyDown} className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription>Set your daily study targets.</DialogDescription>
