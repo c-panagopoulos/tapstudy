@@ -24,6 +24,7 @@ const Dashboard = () => {
   const [dailyMinimumMinutes, setDailyMinimumMinutes] = useState(0)
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
+  const [chartRangeDays, setChartRangeDays] = useState(7)
 
   useEffect(() => {
     const el = leftColRef.current
@@ -49,7 +50,7 @@ const Dashboard = () => {
 
   useEffect(() => {
     const fetchDaily = async () => {
-      const res = await fetch('/api/stats/daily')
+      const res = await fetch(`/api/stats/daily?days=${chartRangeDays}`)
       const data = await res.json()
       setDailyStats(data)
       setDailyStatsLoaded(true)
@@ -57,7 +58,7 @@ const Dashboard = () => {
     fetchDaily()
     const interval = setInterval(fetchDaily, 5000)
     return () => clearInterval(interval)
-  }, [])
+  }, [chartRangeDays])
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -89,7 +90,7 @@ const Dashboard = () => {
     await fetch('/api/scan', { method: 'POST' })
     const [sessionsRes, dailyRes] = await Promise.all([
       fetch('/api/sessions'),
-      fetch('/api/stats/daily')
+      fetch(`/api/stats/daily?days=${chartRangeDays}`)
     ])
     setSessions(await sessionsRes.json())
     setDailyStats(await dailyRes.json())
@@ -123,7 +124,8 @@ const Dashboard = () => {
     ? (now - new Date(activeSession.start_time).getTime()) / 60000
     : 0
 
-  const { todayMinutes, weeklyTotal, activeDays, average, streak } = computeStats(dailyStats, liveMinutesToday)
+  const { todayMinutes, periodTotal, activeDays, average, streak } = computeStats(dailyStats, liveMinutesToday)
+  const periodLabel = chartRangeDays === 7 ? "Weekly total" : `${chartRangeDays}-day total`
   const metMinimum = todayMinutes >= dailyMinimumMinutes
 
   return (
@@ -192,8 +194,8 @@ const Dashboard = () => {
               </motion.div>
               <motion.div variants={fadeLeft}>
                 <StatCard
-                  label="Weekly total"
-                  value={<AnimatedDuration minutes={weeklyTotal} />}
+                  label={periodLabel}
+                  value={<AnimatedDuration minutes={periodTotal} />}
                   sublabel={`${activeDays} active days`}
                   icon={IconCalendarWeek}
                 />
@@ -222,10 +224,27 @@ const Dashboard = () => {
               whileHover={{ y: -4 }}
               className="bg-ts-surface border border-ts-border rounded-2xl pt-5 px-5 pb-2"
             >
-              <h2 className="text-base font-semibold text-ts-text-primary mb-1">
-                Study time per day
-              </h2>
-              <p className="text-xs text-ts-text-faint mb-5">Last 7 days</p>
+              <div className="flex items-center justify-between mb-1">
+                <h2 className="text-base font-semibold text-ts-text-primary">
+                  Study time per day
+                </h2>
+                <div className="flex items-center gap-0.5 bg-ts-bg rounded-lg p-0.5 shrink-0">
+                  {[7, 30, 90].map((days) => (
+                    <button
+                      key={days}
+                      onClick={() => setChartRangeDays(days)}
+                      className={`text-[11px] font-medium px-2.5 py-1 rounded-md transition-colors ${
+                        chartRangeDays === days
+                          ? 'bg-ts-accent text-ts-accent-text'
+                          : 'text-ts-text-faint hover:text-ts-text-primary'
+                      }`}
+                    >
+                      {days}D
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-xs text-ts-text-faint mb-5">Last {chartRangeDays} days</p>
               {dailyStatsLoaded && dailyStats.length === 0 ? (
                 <EmptyState
                   title="No study time recorded yet"

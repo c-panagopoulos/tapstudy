@@ -38,19 +38,22 @@ export const computeStats = (dailyStats, liveMinutesToday = 0) => {
 
   const todayMinutes = minutesByDay.get(today) || 0
 
-  let weeklyTotal = 0
+  // Loops over however many days the chart-range toggle asked for (7/30/90)
+  // instead of a hardcoded week, so "period total" always matches whatever
+  // window is currently on screen.
+  let periodTotal = 0
   let activeDays = 0
   const cursor = new Date(`${today}T00:00:00Z`)
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < dailyStats.length; i++) {
     const key = cursor.toISOString().slice(0, 10)
     const minutes = minutesByDay.get(key) || 0
     if (minutes > 0) {
-      weeklyTotal += minutes
+      periodTotal += minutes
       activeDays++
     }
     cursor.setUTCDate(cursor.getUTCDate() - 1)
   }
-  const average = activeDays > 0 ? weeklyTotal / activeDays : 0
+  const average = activeDays > 0 ? periodTotal / activeDays : 0
 
   let streak = 0
   const streakCursor = new Date(`${today}T00:00:00Z`)
@@ -63,5 +66,5 @@ export const computeStats = (dailyStats, liveMinutesToday = 0) => {
     } else break
   }
 
-  return { todayMinutes, weeklyTotal, activeDays, average, streak }
+  return { todayMinutes, periodTotal, activeDays, average, streak }
 }

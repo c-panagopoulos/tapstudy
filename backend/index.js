@@ -55,16 +55,22 @@ app.get("/api/settings", (req, res) => {
   });
 });
 
+// Allow-listed so the query string can't be used to ask for an arbitrary
+// interval — these three are the only ranges the chart toggle offers.
+const VALID_CHART_RANGES = [7, 30, 90]
+
 app.get("/api/stats/daily", async (req, res) => {
+  const days = VALID_CHART_RANGES.includes(Number(req.query.days)) ? Number(req.query.days) : 7
+
   // Zero-filled via generate_series so a day with no sessions still shows up
   // as an empty bar instead of being skipped — otherwise the chart silently
-  // compresses a gap day out and mislabels an 8-day span as "Last 7 days".
+  // compresses a gap day out and mislabels an N-day span as "Last N days".
   const result = await pool.query(`
 SELECT
   TO_CHAR(d::date, 'YYYY-MM-DD') AS day,
   COALESCE(ROUND(EXTRACT(EPOCH FROM SUM(s.end_time - s.start_time)) / 60, 1), 0) AS total_minutes
 FROM generate_series(
-  (NOW() AT TIME ZONE 'Europe/Athens')::date - INTERVAL '6 days',
+  (NOW() AT TIME ZONE 'Europe/Athens')::date - INTERVAL '${days - 1} days',
   (NOW() AT TIME ZONE 'Europe/Athens')::date,
   INTERVAL '1 day'
 ) AS d

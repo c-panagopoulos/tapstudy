@@ -33,6 +33,11 @@ const SimpleBarChart = (props) => {
     total_hours: Math.round((Number(entry.total_minutes) / 60) * 100) / 100
   }))
 
+  // Skip enough ticks to keep ~8 labels on screen regardless of range —
+  // otherwise the 30D/90D toggle would try to cram 30-90 date labels into
+  // the same width that comfortably fits 7.
+  const tickInterval = Math.max(0, Math.ceil(data.length / 8) - 1)
+
   return (
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
@@ -40,6 +45,7 @@ const SimpleBarChart = (props) => {
         <XAxis
           dataKey="day"
           tickFormatter={formatDate}
+          interval={tickInterval}
           stroke="var(--color-ts-border-strong)"
           tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
         />
