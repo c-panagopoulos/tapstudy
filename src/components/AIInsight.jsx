@@ -45,14 +45,14 @@ const AIInsight = ({ refreshToken }) => {
       <h2 className="shrink-0 text-base font-semibold text-ts-text-primary mb-1">
         <span className="text-ts-accent">AI</span> Insights
       </h2>
-      <div className="flex-1 flex flex-col justify-center">
+      <div className="flex-1 flex flex-col">
         {status === "loading" ? (
-          <div className="flex items-center gap-3 py-1.5">
+          <div className="flex-1 flex items-center gap-3">
             <IconSparkle className="text-ts-accent shrink-0" size={16} />
             <p className="text-sm text-ts-text-secondary">Thinking about your week…</p>
           </div>
         ) : (
-          <div className="divide-y divide-ts-border">
+          <div className="flex-1 flex flex-col justify-between divide-y divide-ts-border">
             {insights.map((text, i) => (
               <div key={i} className="flex items-center gap-3 py-1.5">
                 <IconSparkle className="text-ts-accent shrink-0" size={16} />
