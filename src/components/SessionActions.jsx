@@ -112,7 +112,7 @@ const SessionActions = ({ session, onChanged }) => {
                 className="bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
               />
             </label>
-            {error && <p className="text-sm text-red-400">{error}</p>}
+            {error ? <p className="text-sm text-red-400">{error}</p> : null}
           </div>
 
           <DialogFooter className="sm:justify-center">

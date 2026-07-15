@@ -47,11 +47,11 @@ const Footer = () => (
         </a>
       </div>
     </div>
-    {buildTag && (
+    {buildTag ? (
       <p className="text-[10px] text-ts-text-faint text-center sm:text-left">
         build {buildTag}
       </p>
-    )}
+    ) : null}
   </motion.div>
 )
 

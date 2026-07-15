@@ -313,14 +313,14 @@ const Dashboard = () => {
               <h2 className="text-base font-semibold text-ts-text-primary">Sessions</h2>
               <span className="text-xs text-ts-text-faint">
                 <NumberFlow value={sessions.length} suffix=" total" />
-                {todaySessionCount > 0 && (
+                {todaySessionCount > 0 ? (
                   <>
                     {" · "}
                     <span className="text-ts-accent font-medium">
                       <NumberFlow value={todaySessionCount} suffix=" today" />
                     </span>
                   </>
-                )}
+                ) : null}
               </span>
             </div>
             <div className="flex-1 min-h-0">
@@ -370,9 +370,9 @@ const Dashboard = () => {
                             </>
                           )}
                         </div>
-                        {!active && !readOnly && (
+                        {!active && !readOnly ? (
                           <SessionActions session={session} onChanged={refreshAfterSessionEdit} />
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   )
