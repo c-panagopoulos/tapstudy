@@ -94,22 +94,22 @@ const SessionActions = ({ session, onChanged }) => {
           </DialogHeader>
 
           <div className="flex flex-col gap-4 items-center">
-            <label className="flex flex-col items-center gap-1.5 w-full">
+            <label className="flex flex-col items-center gap-1.5">
               <span className="text-sm text-ts-text-secondary">Start time</span>
               <input
                 type="datetime-local"
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
-                className="w-full bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
+                className="bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
               />
             </label>
-            <label className="flex flex-col items-center gap-1.5 w-full">
+            <label className="flex flex-col items-center gap-1.5">
               <span className="text-sm text-ts-text-secondary">End time</span>
               <input
                 type="datetime-local"
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
-                className="w-full bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
+                className="bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
               />
             </label>
             {error && <p className="text-sm text-red-400">{error}</p>}
@@ -142,11 +142,11 @@ const SessionActions = ({ session, onChanged }) => {
             <Trash2 size={13} />
           </button>
         </DialogTrigger>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-xs py-8">
           <DialogHeader>
             <DialogTitle>Delete this session?</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-ts-text-secondary text-center">This can't be undone.</p>
+          <p className="text-sm text-ts-text-secondary text-center py-2">This can't be undone.</p>
           <DialogFooter className="sm:justify-center">
             <button
               onClick={() => setDeleteOpen(false)}
