@@ -126,6 +126,9 @@ for a one-line tip.
 - **Frontend** — React 19, Vite, Tailwind CSS v4, Framer Motion, Recharts
 - **Backend** — Express 5, `pg` (raw SQL, no ORM), Postgres
 - **AI** — [Ollama](https://ollama.com) running `qwen2.5:1.5b` locally
+  by default — kept small on purpose so this runs on modest self-hosted
+  hardware out of the box; override with `OLLAMA_MODEL` in `.env` if your
+  box has RAM to spare
 - **Deployment** — single Docker image (Postgres + Express + nginx),
   shipped to a homelab server over Tailscale
 
@@ -134,7 +137,7 @@ for a one-line tip.
 ```bash
 cp .env.example .env   # optional, defaults work out of the box
 docker compose up -d --build
-docker exec tapstudy-ollama ollama pull qwen2.5:1.5b   # first run only
+docker exec tapstudy-ollama ollama pull qwen2.5:1.5b   # first run only — or whatever OLLAMA_MODEL is set to
 ```
 
 The app is served on `http://<host>:8080` (override with `HOST_PORT` in

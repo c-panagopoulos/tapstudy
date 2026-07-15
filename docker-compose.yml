@@ -16,6 +16,7 @@ services:
       DAILY_GOAL_MINUTES: ${DAILY_GOAL_MINUTES:-120}
       DAILY_MINIMUM_MINUTES: ${DAILY_MINIMUM_MINUTES:-20}
       READ_ONLY: ${READ_ONLY:-false}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
     volumes:
       - tapstudy_pgdata:/var/lib/postgresql/data
     depends_on:

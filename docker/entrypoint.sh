@@ -49,7 +49,7 @@ NGINX_PID=$!
 fetch("http://ollama:11434/api/generate", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ model: "qwen2.5:1.5b", prompt: "hi", stream: false })
+  body: JSON.stringify({ model: process.env.OLLAMA_MODEL || "qwen2.5:1.5b", prompt: "hi", stream: false })
 }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))
 ' && { echo "[entrypoint] Ollama warmup complete"; break; }
     sleep 2

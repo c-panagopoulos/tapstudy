@@ -504,6 +504,12 @@ const INSIGHT_PATTERNS = [
   },
 ]
 
+// Default stays deliberately small so cloning this repo works on modest
+// self-hosted hardware (a Pi, an old NUC, a budget VPS) out of the box —
+// anyone with RAM to spare can opt into a bigger/better model per-deployment
+// via this env var without changing what new users get by default.
+const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:1.5b"
+
 const generateOneInsight = async (pattern, facts) => {
   const stats = pattern.factsFor(facts)
   const examplesBlock = pattern.examples
@@ -524,7 +530,7 @@ Insight:`
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "qwen2.5:1.5b",
+        model: OLLAMA_MODEL,
         messages: [{ role: "user", content: prompt }],
         temperature: 0,
       }),
