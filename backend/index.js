@@ -61,6 +61,39 @@ ORDER BY start_time DESC
   res.json(result.rows);
 });
 
+app.patch("/api/sessions/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  const startDate = new Date(req.body.start_time);
+  const endDate = new Date(req.body.end_time);
+
+  if (
+    !Number.isInteger(id) ||
+    Number.isNaN(startDate.getTime()) ||
+    Number.isNaN(endDate.getTime())
+  ) {
+    return res.status(400).json({ error: "invalid id, start_time, or end_time" });
+  }
+  if (endDate <= startDate) {
+    return res.status(400).json({ error: "end_time must be after start_time" });
+  }
+
+  const result = await pool.query(
+    "UPDATE sessions SET start_time = $1, end_time = $2 WHERE id = $3 RETURNING *",
+    [startDate, endDate, id]
+  );
+  if (result.rows.length === 0) return res.status(404).json({ error: "session not found" });
+  res.json(result.rows[0]);
+});
+
+app.delete("/api/sessions/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "invalid id" });
+
+  const result = await pool.query("DELETE FROM sessions WHERE id = $1 RETURNING id", [id]);
+  if (result.rows.length === 0) return res.status(404).json({ error: "session not found" });
+  res.json({ deleted: id });
+});
+
 app.get("/api/settings", async (req, res) => {
   let result = await pool.query(
     "SELECT daily_goal_minutes, daily_minimum_minutes FROM settings WHERE id = 1"

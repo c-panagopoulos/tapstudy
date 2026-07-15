@@ -11,6 +11,7 @@ import EmptyState from "./EmptyState"
 import StatCard from "./StatCard"
 import Footer from "./Footer"
 import SettingsDialog from "./SettingsDialog"
+import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
@@ -98,6 +99,17 @@ const Dashboard = () => {
   // instead of waiting for the next 5s poll.
   const toggleSession = async () => {
     await fetch('/api/scan', { method: 'POST' })
+    const [sessionsRes, dailyRes] = await Promise.all([
+      fetch('/api/sessions'),
+      fetch(`/api/stats/daily?days=${chartRangeDays}`)
+    ])
+    setSessions(await sessionsRes.json())
+    setDailyStats(await dailyRes.json())
+  }
+
+  // Passed to SessionActions so an edit/delete refreshes the list and every
+  // stat derived from it right away, same as toggleSession does above.
+  const refreshAfterSessionEdit = async () => {
     const [sessionsRes, dailyRes] = await Promise.all([
       fetch('/api/sessions'),
       fetch(`/api/stats/daily?days=${chartRangeDays}`)
@@ -310,7 +322,7 @@ const Dashboard = () => {
                   const isLast = index === sessions.length - 1
                   return (
                     <div
-                      className={`flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border-strong'}`}
+                      className={`group flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border-strong'}`}
                       style={{ borderBottomWidth: isLast ? 0 : '0.5px' }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -326,19 +338,24 @@ const Dashboard = () => {
                           </p>
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
-                        {active ? (
-                          <span
-                            className="text-[11px] font-semibold animate-pulse"
-                            style={{ color: 'var(--color-ts-success)' }}
-                          >
-                            Live
-                          </span>
-                        ) : (
-                          <>
-                            <p className="text-xs text-ts-text-muted font-mono">{duration || "–"}</p>
-                            <p className="text-xs text-ts-text-faint">duration</p>
-                          </>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          {active ? (
+                            <span
+                              className="text-[11px] font-semibold animate-pulse"
+                              style={{ color: 'var(--color-ts-success)' }}
+                            >
+                              Live
+                            </span>
+                          ) : (
+                            <>
+                              <p className="text-xs text-ts-text-muted font-mono">{duration || "–"}</p>
+                              <p className="text-xs text-ts-text-faint">duration</p>
+                            </>
+                          )}
+                        </div>
+                        {!active && (
+                          <SessionActions session={session} onChanged={refreshAfterSessionEdit} />
                         )}
                       </div>
                     </div>
