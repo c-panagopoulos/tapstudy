@@ -78,7 +78,7 @@ const SessionActions = ({ session, onChanged }) => {
   }
 
   return (
-    <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+    <div className="flex items-center gap-0.5 md:hidden md:group-hover:flex">
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogTrigger asChild>
           <button
