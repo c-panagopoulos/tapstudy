@@ -15,7 +15,7 @@ import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
-import { formatHoursMinutes, formatDuration, formatSessionTime, computeStats } from "../lib/format"
+import { formatDuration, formatSessionTime, computeStats } from "../lib/format"
 
 const Dashboard = () => {
   const [sessions, setSessions] = useState([])
@@ -211,7 +211,6 @@ const Dashboard = () => {
                   current={todayMinutes}
                   goal={dailyGoalMinutes}
                   metMinimum={metMinimum}
-                  label={`${metMinimum ? '✓ ' : ''}${formatHoursMinutes(todayMinutes)} / ${formatHoursMinutes(dailyGoalMinutes)}`}
                 />
               </motion.div>
               <motion.div variants={fadeLeft}>
