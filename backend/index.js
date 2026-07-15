@@ -27,6 +27,16 @@ CREATE TABLE IF NOT EXISTS settings (
 )
 `).catch((err) => console.error('[startup] failed to ensure settings table:', err.message))
 
+pool.query(`
+CREATE TABLE IF NOT EXISTS insights_cache (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  facts_key TEXT NOT NULL,
+  insights JSONB NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT now(),
+  CONSTRAINT insights_cache_singleton CHECK (id = 1)
+)
+`).catch((err) => console.error('[startup] failed to ensure insights_cache table:', err.message))
+
 app.post("/api/scan", async (req, res) => {
   const openSession = await pool.query(
     "SELECT * FROM sessions WHERE end_time IS NULL LIMIT 1",
@@ -529,6 +539,22 @@ ORDER BY start_time
     const facts = buildInsightFacts(sessionsResult.rows)
     const patterns = INSIGHT_PATTERNS.filter((p) => p.applies(facts)).slice(0, 3)
 
+    // Fingerprint of exactly what would be sent to the LLM — same patterns,
+    // same facts, same day rollover included (today's numbers shift the
+    // facts even with no new sessions). If this matches last time's, the
+    // model would only ever regenerate the same text (temperature: 0), so
+    // skip the ~10s round trip entirely and serve the cached copy.
+    const factsKey = JSON.stringify(
+      patterns.map((p) => ({ key: p.key, stats: p.factsFor(facts) }))
+    )
+
+    const cached = await pool.query(
+      "SELECT facts_key, insights FROM insights_cache WHERE id = 1"
+    )
+    if (cached.rows.length > 0 && cached.rows[0].facts_key === factsKey) {
+      return res.json({ insights: cached.rows[0].insights })
+    }
+
     // Sequential, not Promise.all — Ollama processes one request at a time
     // by default, so calls would queue up regardless; sequential keeps the
     // logic (and any one failure) easy to reason about.
@@ -542,6 +568,14 @@ ORDER BY start_time
     }
 
     if (insights.length === 0) throw new Error("no insights generated")
+
+    await pool.query(
+      `INSERT INTO insights_cache (id, facts_key, insights, updated_at)
+       VALUES (1, $1, $2, now())
+       ON CONFLICT (id) DO UPDATE SET facts_key = $1, insights = $2, updated_at = now()`,
+      [factsKey, JSON.stringify(insights)]
+    )
+
     res.json({ insights })
   } catch (err) {
     console.error("[/api/insights] failed:", err.message)

@@ -116,6 +116,12 @@ const Dashboard = () => {
     ])
     setSessions(await sessionsRes.json())
     setDailyStats(await dailyRes.json())
+    // Editing/deleting a session can change the facts behind the AI
+    // insights (e.g. fixing that forgotten 9-hour session) — bump the token
+    // so AIInsight refetches. The backend's own cache still no-ops this
+    // into an instant response if the edit didn't actually change anything
+    // the LLM sees.
+    setInsightsToken((k) => k + 1)
   }
 
   // Mirror the same "is a session running" signal that already drives the

@@ -14,3 +14,15 @@ CREATE TABLE IF NOT EXISTS settings (
   daily_minimum_minutes INTEGER NOT NULL,
   CONSTRAINT settings_singleton CHECK (id = 1)
 );
+
+-- Caches the last set of generated AI insights alongside a fingerprint of
+-- the exact facts that produced them (see backend/index.js) — a request
+-- whose facts match this fingerprint skips the LLM call entirely instead of
+-- regenerating identical text from scratch.
+CREATE TABLE IF NOT EXISTS insights_cache (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  facts_key TEXT NOT NULL,
+  insights JSONB NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT now(),
+  CONSTRAINT insights_cache_singleton CHECK (id = 1)
+);
