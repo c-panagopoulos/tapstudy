@@ -15,6 +15,17 @@ app.listen(port, '0.0.0.0', () => {
 app.use(cors());
 app.use(express.json());
 
+// Lets the same image run as a public, look-but-don't-touch demo (e.g. a
+// second deployment on a small VPS) alongside the real read-write instance
+// — set per-container via env var, so one Docker image serves both without
+// forking the codebase. Only applied to the specific mutating routes below,
+// never to GETs.
+const READ_ONLY = process.env.READ_ONLY === 'true'
+const blockIfReadOnly = (req, res, next) => {
+  if (READ_ONLY) return res.status(403).json({ error: "this is a read-only demo" })
+  next()
+}
+
 // Self-healing for containers created before the settings table existed —
 // schema.sql only runs on a brand-new Postgres data dir, so this covers
 // anyone upgrading an already-running deployment without a manual migration.
@@ -37,7 +48,7 @@ CREATE TABLE IF NOT EXISTS insights_cache (
 )
 `).catch((err) => console.error('[startup] failed to ensure insights_cache table:', err.message))
 
-app.post("/api/scan", async (req, res) => {
+app.post("/api/scan", blockIfReadOnly, async (req, res) => {
   const openSession = await pool.query(
     "SELECT * FROM sessions WHERE end_time IS NULL LIMIT 1",
   );
@@ -71,7 +82,7 @@ ORDER BY start_time DESC
   res.json(result.rows);
 });
 
-app.patch("/api/sessions/:id", async (req, res) => {
+app.patch("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
   const id = Number(req.params.id);
   const startDate = new Date(req.body.start_time);
   const endDate = new Date(req.body.end_time);
@@ -95,7 +106,7 @@ app.patch("/api/sessions/:id", async (req, res) => {
   res.json(result.rows[0]);
 });
 
-app.delete("/api/sessions/:id", async (req, res) => {
+app.delete("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: "invalid id" });
 
@@ -126,10 +137,11 @@ app.get("/api/settings", async (req, res) => {
   res.json({
     dailyGoalMinutes: result.rows[0].daily_goal_minutes,
     dailyMinimumMinutes: result.rows[0].daily_minimum_minutes,
+    readOnly: READ_ONLY,
   });
 });
 
-app.post("/api/settings", async (req, res) => {
+app.post("/api/settings", blockIfReadOnly, async (req, res) => {
   const dailyGoalMinutes = Math.round(Number(req.body.dailyGoalMinutes));
   const dailyMinimumMinutes = Math.round(Number(req.body.dailyMinimumMinutes));
 

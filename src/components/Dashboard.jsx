@@ -24,6 +24,7 @@ const Dashboard = () => {
   const [dailyStatsLoaded, setDailyStatsLoaded] = useState(false)
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(0)
   const [dailyMinimumMinutes, setDailyMinimumMinutes] = useState(0)
+  const [readOnly, setReadOnly] = useState(false)
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
   // Persisted so the chart doesn't silently reset to 7D on every reload
@@ -77,6 +78,7 @@ const Dashboard = () => {
       const data = await res.json()
       setDailyGoalMinutes(data.dailyGoalMinutes)
       setDailyMinimumMinutes(data.dailyMinimumMinutes)
+      setReadOnly(data.readOnly)
     }
     fetchSettings()
   }, [])
@@ -176,20 +178,29 @@ const Dashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <SettingsDialog
-              dailyGoalMinutes={dailyGoalMinutes}
-              dailyMinimumMinutes={dailyMinimumMinutes}
-              onSaved={(data) => {
-                setDailyGoalMinutes(data.dailyGoalMinutes)
-                setDailyMinimumMinutes(data.dailyMinimumMinutes)
-              }}
-            />
-            <button
-              onClick={toggleSession}
-              className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity"
-            >
-              {isLive ? "Stop session" : "+ New session"}
-            </button>
+            {readOnly ? (
+              <span className="flex items-center gap-1.5 text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-surface border border-ts-border text-ts-text-secondary">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+                Live demo — read only
+              </span>
+            ) : (
+              <>
+                <SettingsDialog
+                  dailyGoalMinutes={dailyGoalMinutes}
+                  dailyMinimumMinutes={dailyMinimumMinutes}
+                  onSaved={(data) => {
+                    setDailyGoalMinutes(data.dailyGoalMinutes)
+                    setDailyMinimumMinutes(data.dailyMinimumMinutes)
+                  }}
+                />
+                <button
+                  onClick={toggleSession}
+                  className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity"
+                >
+                  {isLive ? "Stop session" : "+ New session"}
+                </button>
+              </>
+            )}
           </div>
         </motion.div>
 
@@ -359,7 +370,7 @@ const Dashboard = () => {
                             </>
                           )}
                         </div>
-                        {!active && (
+                        {!active && !readOnly && (
                           <SessionActions session={session} onChanged={refreshAfterSessionEdit} />
                         )}
                       </div>
