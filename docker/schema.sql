@@ -29,3 +29,15 @@ CREATE TABLE IF NOT EXISTS insights_cache (
   updated_at TIMESTAMP NOT NULL DEFAULT now(),
   CONSTRAINT insights_cache_singleton CHECK (id = 1)
 );
+
+-- Same fingerprint-skip-LLM-if-unchanged caching as insights_cache, but for
+-- the screen-reader chart description — kept separate since it's a distinct
+-- concern (always needed for accessibility, independent of whether
+-- weeklyShape won a slot in the top-3 AI Insights list).
+CREATE TABLE IF NOT EXISTS chart_description_cache (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  facts_key TEXT NOT NULL,
+  description TEXT NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT now(),
+  CONSTRAINT chart_description_cache_singleton CHECK (id = 1)
+);

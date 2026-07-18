@@ -52,6 +52,20 @@ CREATE TABLE IF NOT EXISTS insights_cache (
 )
 `).catch((err) => console.error('[startup] failed to ensure insights_cache table:', err.message))
 
+// Separate from insights_cache on purpose — that table's columns are
+// NOT NULL and tied to the top-3 AI Insights list, a different concern from
+// this one (a single accessible chart description, always needed even when
+// weeklyShape didn't win a slot in the insights list itself).
+pool.query(`
+CREATE TABLE IF NOT EXISTS chart_description_cache (
+  id INTEGER PRIMARY KEY DEFAULT 1,
+  facts_key TEXT NOT NULL,
+  description TEXT NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT now(),
+  CONSTRAINT chart_description_cache_singleton CHECK (id = 1)
+)
+`).catch((err) => console.error('[startup] failed to ensure chart_description_cache table:', err.message))
+
 app.post("/api/scan", blockIfReadOnly, async (req, res) => {
   const openSession = await pool.query(
     "SELECT * FROM sessions WHERE end_time IS NULL LIMIT 1",
@@ -878,6 +892,68 @@ ORDER BY start_time
   } catch (err) {
     console.error("[/api/insights] failed:", err.message)
     res.status(503).json({ error: "insight unavailable" })
+  }
+});
+
+// Pure JS, no LLM — the safety net for /api/insights/chart-description below.
+// This is accessibility content (the only way a screen reader user gets
+// anything from the chart), so it must never come back empty just because
+// Ollama is slow or down.
+const buildChartDescriptionFallback = (f) =>
+  f.peakDay === null
+    ? "No study time recorded in this period yet."
+    : `Bar chart showing study time per day. Your busiest day was ${f.peakDay}, with a ${f.trendDirection} trend this week — averaging ${f.weekendAvgDuration} on weekends and ${f.weekdayAvgDuration} on weekdays.`
+
+// Screen-reader-only description of the "Study time per day" chart, wired
+// via aria-describedby on the frontend. Reuses the weeklyShape pattern's
+// own facts/examples instead of a new prompt — same facts a sighted user
+// already sees represented visually in the bar chart, just spoken. Scoped
+// to the 7-day view only (see ChartDescription.jsx for the 30D/90D case).
+app.get("/api/insights/chart-description", async (req, res) => {
+  try {
+    const sessionsResult = await pool.query(`
+SELECT start_time, end_time
+FROM sessions
+WHERE end_time IS NOT NULL
+  AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
+  AND start_time >= NOW() - INTERVAL '28 days'
+ORDER BY start_time
+    `);
+    const facts = buildInsightFacts(sessionsResult.rows)
+    const weeklyShapePattern = INSIGHT_PATTERNS.find((p) => p.key === "weeklyShape")
+
+    if (!weeklyShapePattern.applies(facts)) {
+      return res.json({ description: buildChartDescriptionFallback(facts) })
+    }
+
+    const factsKey = JSON.stringify(weeklyShapePattern.factsFor(facts))
+    const cached = await pool.query(
+      "SELECT facts_key, description FROM chart_description_cache WHERE id = 1"
+    )
+    if (cached.rows.length > 0 && cached.rows[0].facts_key === factsKey) {
+      return res.json({ description: cached.rows[0].description })
+    }
+
+    let description
+    try {
+      description = await generateOneInsight(weeklyShapePattern, facts)
+      await pool.query(
+        `INSERT INTO chart_description_cache (id, facts_key, description, updated_at)
+         VALUES (1, $1, $2, now())
+         ON CONFLICT (id) DO UPDATE SET facts_key = $1, description = $2, updated_at = now()`,
+        [factsKey, description]
+      )
+    } catch (err) {
+      // Not cached on purpose — a transient LLM failure shouldn't lock the
+      // next request into the fallback once Ollama recovers.
+      console.error("[/api/insights/chart-description] LLM failed, using fallback:", err.message)
+      description = buildChartDescriptionFallback(facts)
+    }
+
+    res.json({ description })
+  } catch (err) {
+    console.error("[/api/insights/chart-description] failed:", err.message)
+    res.json({ description: "Chart description unavailable." })
   }
 });
 

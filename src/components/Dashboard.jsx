@@ -4,6 +4,7 @@ import NumberFlow from "@number-flow/react"
 import AIInsight from "./AIInsight"
 import DailyTip from "./DailyTip"
 import SimpleBarChart from "./SimpleBarChart"
+import ChartDescription from "./ChartDescription"
 import GoalProgressRing from "./GoalProgressRing"
 import AnimatedList from "./AnimatedList"
 import AnimatedDuration from "./AnimatedDuration"
@@ -185,9 +186,8 @@ const Dashboard = () => {
           </div>
           <div className="flex items-center gap-2">
             {readOnly ? (
-              <span className="flex items-center gap-1.5 text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-surface border border-ts-border text-ts-text-secondary">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-                Live demo — read only
+              <span className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-surface border border-ts-border text-ts-text-secondary">
+                Live demo – read only
               </span>
             ) : (
               <>
@@ -307,13 +307,14 @@ const Dashboard = () => {
                 </div>
               </div>
               <p className="text-xs text-ts-text-faint mb-5">Last {chartRangeDays} days</p>
+              <ChartDescription refreshToken={insightsToken} chartRangeDays={chartRangeDays} />
               {dailyStatsLoaded && dailyStats.length === 0 ? (
                 <EmptyState
                   title="No study time recorded yet"
                   message="Tap your NFC tag or press “+ New session” to start your first session."
                 />
               ) : (
-                <SimpleBarChart data={dailyStats} />
+                <SimpleBarChart data={dailyStats} aria-describedby="study-chart-desc" />
               )}
             </motion.div>
           </motion.div>

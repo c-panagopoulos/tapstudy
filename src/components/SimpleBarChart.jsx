@@ -27,8 +27,8 @@ const ChartTooltip = ({ active, payload, label }) => {
   )
 }
 
-const SimpleBarChart = (props) => {
-  const data = props.data.map(entry => ({
+const SimpleBarChart = ({ data: rawData, ...rest }) => {
+  const data = rawData.map(entry => ({
     ...entry,
     total_hours: Math.round((Number(entry.total_minutes) / 60) * 100) / 100
   }))
@@ -39,7 +39,10 @@ const SimpleBarChart = (props) => {
   const tickInterval = Math.max(0, Math.ceil(data.length / 8) - 1)
 
   return (
-    <ResponsiveContainer width="100%" height={220}>
+    // ...rest forwards things like aria-describedby onto Recharts' own
+    // wrapping div, so the chart's actual DOM node carries the a11y link
+    // instead of the whole card (which also has unrelated toggle buttons).
+    <ResponsiveContainer width="100%" height={220} {...rest}>
       <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ts-border)" />
         <XAxis
