@@ -3,12 +3,19 @@ import { motion } from "motion/react"
 import { IconSparkle } from "./icons"
 import { fadeUp } from "../lib/animations"
 
+// These patterns describe more than "the last 7 days" (a month-long trend,
+// a future deadline) — showing the "Last 7 days" subtitle alongside one of
+// them would contradict the insight's own text, so it's hidden instead of
+// asserting a timeframe that isn't true for everything on the card.
+const BROADER_SCOPE_PATTERN_KEYS = ["multiWeekTrend", "forecastProjection"]
+
 // Fetched on mount and again whenever `refreshToken` changes (Dashboard
 // bumps it when a session finishes) — otherwise not polled, since this hits
 // a local LLM and we don't want to fire a generation on every 5s stats
 // refresh like the rest of the dashboard does.
 const AIInsight = ({ refreshToken }) => {
   const [insights, setInsights] = useState([])
+  const [patternKeys, setPatternKeys] = useState([])
   const [status, setStatus] = useState("loading")
 
   useEffect(() => {
@@ -21,6 +28,7 @@ const AIInsight = ({ refreshToken }) => {
         const data = await res.json()
         if (!cancelled) {
           setInsights(data.insights)
+          setPatternKeys(data.patternKeys || [])
           setStatus("ready")
         }
       } catch {
@@ -30,6 +38,8 @@ const AIInsight = ({ refreshToken }) => {
     fetchInsights()
     return () => { cancelled = true }
   }, [refreshToken])
+
+  const hasBroaderScope = patternKeys.some((key) => BROADER_SCOPE_PATTERN_KEYS.includes(key))
 
   // Fail quietly — this is a nice-to-have, not core functionality. If Ollama
   // isn't running (e.g. local dev without the container), the dashboard
@@ -45,7 +55,9 @@ const AIInsight = ({ refreshToken }) => {
       <h2 className="shrink-0 text-base font-semibold text-ts-text-primary">
         <span className="text-ts-accent">AI</span> Insights
       </h2>
-      <p className="shrink-0 text-xs text-ts-text-faint mb-1">Last 7 days</p>
+      {status === "ready" && !hasBroaderScope ? (
+        <p className="shrink-0 text-xs text-ts-text-faint mb-1">Last 7 days</p>
+      ) : null}
       <div className="flex-1 flex flex-col">
         {status === "loading" ? (
           <div className="flex-1 flex items-center gap-3">

@@ -137,6 +137,18 @@ const MAX_GOAL_TEXT_LENGTH = 200;
 const MAX_CURRENT_TOPIC_LENGTH = 100;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// DATE_ONLY_RE only checks digit shape — "2026-02-30" matches it fine and
+// would only fail later at the Postgres INSERT with a raw DB error instead
+// of a clean 400. Round-tripping through Date.UTC catches that: JS silently
+// normalizes an out-of-range day/month (Feb 30 → Mar 2), so comparing the
+// parsed components back against the input reveals the mismatch.
+const isValidCalendarDate = (dateStr) => {
+  if (!DATE_ONLY_RE.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+};
+
 app.get("/api/settings", async (req, res) => {
   let result = await pool.query(
     "SELECT daily_goal_minutes, daily_minimum_minutes, goal_text, target_date::text, current_topic FROM settings WHERE id = 1"
@@ -178,24 +190,42 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
     return res.status(400).json({ error: "dailyGoalMinutes and dailyMinimumMinutes must be non-negative numbers" });
   }
 
-  const goalTextRaw = typeof req.body.goalText === "string" ? req.body.goalText.trim() : "";
-  if (goalTextRaw.length > MAX_GOAL_TEXT_LENGTH) {
-    return res.status(400).json({ error: `goalText must be ${MAX_GOAL_TEXT_LENGTH} characters or fewer` });
-  }
-  const goalText = goalTextRaw === "" ? null : goalTextRaw;
+  // A field key missing from the body means "leave it as-is," not "clear
+  // it" — the current SettingsSheet always sends every field, but the API
+  // itself shouldn't silently wipe a saved goal just because some other
+  // client sends only the two numeric fields (the exact payload shape this
+  // endpoint accepted before goal memory existed).
+  const current = await pool.query(
+    "SELECT goal_text, target_date::text, current_topic FROM settings WHERE id = 1"
+  );
+  let goalText = current.rows[0]?.goal_text ?? null;
+  let targetDate = current.rows[0]?.target_date ?? null;
+  let currentTopic = current.rows[0]?.current_topic ?? null;
 
-  const currentTopicRaw = typeof req.body.currentTopic === "string" ? req.body.currentTopic.trim() : "";
-  if (currentTopicRaw.length > MAX_CURRENT_TOPIC_LENGTH) {
-    return res.status(400).json({ error: `currentTopic must be ${MAX_CURRENT_TOPIC_LENGTH} characters or fewer` });
-  }
-  const currentTopic = currentTopicRaw === "" ? null : currentTopicRaw;
-
-  let targetDate = null;
-  if (req.body.targetDate !== null && req.body.targetDate !== undefined && req.body.targetDate !== "") {
-    if (typeof req.body.targetDate !== "string" || !DATE_ONLY_RE.test(req.body.targetDate)) {
-      return res.status(400).json({ error: "targetDate must be a YYYY-MM-DD date string or null" });
+  if ("goalText" in req.body) {
+    const raw = typeof req.body.goalText === "string" ? req.body.goalText.trim() : "";
+    if (raw.length > MAX_GOAL_TEXT_LENGTH) {
+      return res.status(400).json({ error: `goalText must be ${MAX_GOAL_TEXT_LENGTH} characters or fewer` });
     }
-    targetDate = req.body.targetDate;
+    goalText = raw === "" ? null : raw;
+  }
+
+  if ("currentTopic" in req.body) {
+    const raw = typeof req.body.currentTopic === "string" ? req.body.currentTopic.trim() : "";
+    if (raw.length > MAX_CURRENT_TOPIC_LENGTH) {
+      return res.status(400).json({ error: `currentTopic must be ${MAX_CURRENT_TOPIC_LENGTH} characters or fewer` });
+    }
+    currentTopic = raw === "" ? null : raw;
+  }
+
+  if ("targetDate" in req.body) {
+    if (req.body.targetDate === null || req.body.targetDate === "") {
+      targetDate = null;
+    } else if (typeof req.body.targetDate !== "string" || !isValidCalendarDate(req.body.targetDate)) {
+      return res.status(400).json({ error: "targetDate must be a real YYYY-MM-DD date string or null" });
+    } else {
+      targetDate = req.body.targetDate;
+    }
   }
 
   await pool.query(
@@ -506,6 +536,36 @@ const buildFactsWithGoal = async (sessions) => {
   }
 }
 
+// Pulled out to a named reference (rather than left inline in
+// INSIGHT_PATTERNS) because /api/insights/chart-description also reuses it
+// directly — a runtime `INSIGHT_PATTERNS.find(p => p.key === "weeklyShape")`
+// would silently break if this pattern were ever renamed while refactoring
+// the insights list, degrading every chart description with no compile-time
+// signal.
+const weeklyShapePattern = {
+  key: "weeklyShape",
+  category: "pattern",
+  applies: (f) => f.activeDays >= 3 && f.peakDay !== null,
+  factsFor: (f) => ({
+    peakDay: f.peakDay, trendDirection: f.trendDirection,
+    weekdayAvgDuration: f.weekdayAvgDuration, weekendAvgDuration: f.weekendAvgDuration,
+  }),
+  examples: [
+    {
+      stats: { peakDay: "Wednesday", trendDirection: "rising", weekdayAvgDuration: "45m", weekendAvgDuration: "1h 20m" },
+      insight: "Your week peaked on Wednesday and has been rising since — weekends (1h 20m avg) are outpacing weekdays (45m avg) this week.",
+    },
+    {
+      stats: { peakDay: "Monday", trendDirection: "falling", weekdayAvgDuration: "1h 10m", weekendAvgDuration: "20m" },
+      insight: "Monday was your peak, but the week's been falling off since — weekdays (1h 10m avg) are carrying you far more than weekends (20m avg).",
+    },
+    {
+      stats: { peakDay: "Thursday", trendDirection: "flat", weekdayAvgDuration: "50m", weekendAvgDuration: "45m" },
+      insight: "Your week has stayed fairly even, peaking on Thursday — weekdays (50m avg) and weekends (45m avg) are close, a steady rhythm.",
+    },
+  ],
+}
+
 // Each pattern gets its own tiny, focused prompt (own example, own minimal
 // slice of the facts) instead of one prompt listing everything and asking
 // the model to pick — handing it several numbers at once and asking it to
@@ -695,25 +755,7 @@ const INSIGHT_PATTERNS = [
       },
     ],
   },
-  {
-    key: "weeklyShape",
-    category: "pattern",
-    applies: (f) => f.activeDays >= 3 && f.peakDay !== null,
-    factsFor: (f) => ({
-      peakDay: f.peakDay, trendDirection: f.trendDirection,
-      weekdayAvgDuration: f.weekdayAvgDuration, weekendAvgDuration: f.weekendAvgDuration,
-    }),
-    examples: [
-      {
-        stats: { peakDay: "Wednesday", trendDirection: "rising", weekdayAvgDuration: "45m", weekendAvgDuration: "1h 20m" },
-        insight: "Your week peaked on Wednesday and has been rising since — weekends (1h 20m avg) are outpacing weekdays (45m avg) this week.",
-      },
-      {
-        stats: { peakDay: "Monday", trendDirection: "falling", weekdayAvgDuration: "1h 10m", weekendAvgDuration: "20m" },
-        insight: "Monday was your peak, but the week's been falling off since — weekdays (1h 10m avg) are carrying you far more than weekends (20m avg).",
-      },
-    ],
-  },
+  weeklyShapePattern,
   {
     key: "forecastProjection",
     category: "progress",
@@ -742,7 +784,14 @@ const INSIGHT_PATTERNS = [
     // same "give it real numbers, pre-decide the direction" approach as
     // decliningTrend, while trendDirection still prevents it from having to
     // work out for itself whether earlier > recent means rising or falling.
-    applies: (f) => f.weeksOfHistory >= 3,
+    // Requires all 4 weeks (not just 3), not 2 — a bucket with zero active
+    // days could mean "genuinely inactive that week" (fine to average in)
+    // or "the tracker didn't exist yet that far back" (not real data), and
+    // there's no way to tell those apart from weeksOfHistory alone. Only
+    // firing when every week has at least one session sidesteps the
+    // ambiguity entirely, same caution buildInsightFacts already applies to
+    // the current week via windowDays/hasEarlierHistory.
+    applies: (f) => f.weeksOfHistory === 4,
     factsFor: (f) => ({
       trendDirection: f.multiWeekTrendDirection,
       earlierConsistencyPct: f.earlierWeeksConsistencyPct,
@@ -852,6 +901,33 @@ Insight:`
   }
 }
 
+// Shared by insights_cache and chart_description_cache — both are the same
+// shape (id=1 singleton, facts_key, one value column, updated_at) with the
+// same "return early on a fingerprint match, else generate and upsert"
+// flow; only the value column's type/serialization and the generation
+// logic itself differ per caller. tableName/valueColumn are always our own
+// hardcoded literals, never user input, so string-interpolating them into
+// the query is safe despite not being parameterized (identifiers can't be
+// bound params anyway).
+const getCachedOrGenerate = async (tableName, valueColumn, factsKey, generateFn, { serialize = (v) => v } = {}) => {
+  const cached = await pool.query(
+    `SELECT facts_key, ${valueColumn} AS value FROM ${tableName} WHERE id = 1`
+  )
+  if (cached.rows.length > 0 && cached.rows[0].facts_key === factsKey) {
+    return cached.rows[0].value
+  }
+
+  const value = await generateFn()
+
+  await pool.query(
+    `INSERT INTO ${tableName} (id, facts_key, ${valueColumn}, updated_at)
+     VALUES (1, $1, $2, now())
+     ON CONFLICT (id) DO UPDATE SET facts_key = $1, ${valueColumn} = $2, updated_at = now()`,
+    [factsKey, serialize(value)]
+  )
+  return value
+}
+
 app.get("/api/insights", async (req, res) => {
   try {
     const sessionsResult = await pool.query(`
@@ -874,35 +950,28 @@ ORDER BY start_time
       patterns.map((p) => ({ key: p.key, stats: p.factsFor(facts) }))
     )
 
-    const cached = await pool.query(
-      "SELECT facts_key, insights FROM insights_cache WHERE id = 1"
-    )
-    if (cached.rows.length > 0 && cached.rows[0].facts_key === factsKey) {
-      return res.json({ insights: cached.rows[0].insights })
-    }
+    // patterns (and therefore patternKeys) is derived fresh from facts on
+    // every request regardless of the cache hit below — only the generated
+    // insight text itself is what gets cached.
+    const patternKeys = patterns.map((p) => p.key)
 
-    // Sequential, not Promise.all — Ollama processes one request at a time
-    // by default, so calls would queue up regardless; sequential keeps the
-    // logic (and any one failure) easy to reason about.
-    const insights = []
-    for (const pattern of patterns) {
-      try {
-        insights.push(await generateOneInsight(pattern, facts))
-      } catch (err) {
-        console.error(`[/api/insights] pattern "${pattern.key}" failed:`, err.message)
+    const insights = await getCachedOrGenerate("insights_cache", "insights", factsKey, async () => {
+      // Sequential, not Promise.all — Ollama processes one request at a
+      // time by default, so calls would queue up regardless; sequential
+      // keeps the logic (and any one failure) easy to reason about.
+      const results = []
+      for (const pattern of patterns) {
+        try {
+          results.push(await generateOneInsight(pattern, facts))
+        } catch (err) {
+          console.error(`[/api/insights] pattern "${pattern.key}" failed:`, err.message)
+        }
       }
-    }
+      if (results.length === 0) throw new Error("no insights generated")
+      return results
+    }, { serialize: JSON.stringify })
 
-    if (insights.length === 0) throw new Error("no insights generated")
-
-    await pool.query(
-      `INSERT INTO insights_cache (id, facts_key, insights, updated_at)
-       VALUES (1, $1, $2, now())
-       ON CONFLICT (id) DO UPDATE SET facts_key = $1, insights = $2, updated_at = now()`,
-      [factsKey, JSON.stringify(insights)]
-    )
-
-    res.json({ insights })
+    res.json({ insights, patternKeys })
   } catch (err) {
     console.error("[/api/insights] failed:", err.message)
     res.status(503).json({ error: "insight unavailable" })
@@ -934,28 +1003,18 @@ WHERE end_time IS NOT NULL
 ORDER BY start_time
     `);
     const facts = buildInsightFacts(sessionsResult.rows)
-    const weeklyShapePattern = INSIGHT_PATTERNS.find((p) => p.key === "weeklyShape")
 
     if (!weeklyShapePattern.applies(facts)) {
       return res.json({ description: buildChartDescriptionFallback(facts) })
     }
 
     const factsKey = JSON.stringify(weeklyShapePattern.factsFor(facts))
-    const cached = await pool.query(
-      "SELECT facts_key, description FROM chart_description_cache WHERE id = 1"
-    )
-    if (cached.rows.length > 0 && cached.rows[0].facts_key === factsKey) {
-      return res.json({ description: cached.rows[0].description })
-    }
 
     let description
     try {
-      description = await generateOneInsight(weeklyShapePattern, facts)
-      await pool.query(
-        `INSERT INTO chart_description_cache (id, facts_key, description, updated_at)
-         VALUES (1, $1, $2, now())
-         ON CONFLICT (id) DO UPDATE SET facts_key = $1, description = $2, updated_at = now()`,
-        [factsKey, description]
+      description = await getCachedOrGenerate(
+        "chart_description_cache", "description", factsKey,
+        () => generateOneInsight(weeklyShapePattern, facts)
       )
     } catch (err) {
       // Not cached on purpose — a transient LLM failure shouldn't lock the
