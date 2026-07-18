@@ -12,6 +12,7 @@ import EmptyState from "./EmptyState"
 import StatCard from "./StatCard"
 import Footer from "./Footer"
 import SettingsSheet from "./SettingsSheet"
+import Toast from "./Toast"
 import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
@@ -29,6 +30,7 @@ const Dashboard = () => {
   const [targetDate, setTargetDate] = useState("")
   const [currentTopic, setCurrentTopic] = useState("")
   const [readOnly, setReadOnly] = useState(false)
+  const [toastMessage, setToastMessage] = useState(null)
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
   // Persisted so the chart doesn't silently reset to 7D on every reload
@@ -207,6 +209,7 @@ const Dashboard = () => {
                     // numeric fields, which never have) — refetch so a saved
                     // goal shows up immediately instead of on next reload.
                     setInsightsToken((k) => k + 1)
+                    setToastMessage("Settings saved")
                   }}
                 />
                 <button
@@ -405,6 +408,7 @@ const Dashboard = () => {
 
         <Footer />
       </motion.div>
+      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
     </div>
   )
 }
