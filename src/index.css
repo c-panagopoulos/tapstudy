@@ -129,3 +129,23 @@
     border-radius: 4px;
   }
 }
+
+/* Shared by any scrollable area that sits inside a ts-surface card
+   (AnimatedList, SettingsSheet) — kept separate from the html rule above
+   since that one's track is ts-bg (the page), not ts-surface (a card). */
+@layer utilities {
+  .scrollbar-surface {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ts-border-strong) var(--color-ts-surface);
+  }
+  .scrollbar-surface::-webkit-scrollbar {
+    width: 8px;
+  }
+  .scrollbar-surface::-webkit-scrollbar-track {
+    background: var(--color-ts-surface);
+  }
+  .scrollbar-surface::-webkit-scrollbar-thumb {
+    background: var(--color-ts-border-strong);
+    border-radius: 4px;
+  }
+}

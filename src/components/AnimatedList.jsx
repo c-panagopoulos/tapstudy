@@ -117,17 +117,10 @@ const AnimatedList = ({
     <div className={`relative w-full h-full ${className}`}>
       <div
         ref={listRef}
-        className={`h-full overflow-y-auto ${
-          displayScrollbar
-            ? '[&::-webkit-scrollbar]:w-[8px] [&::-webkit-scrollbar-track]:bg-ts-surface [&::-webkit-scrollbar-thumb]:bg-ts-border-strong [&::-webkit-scrollbar-thumb]:rounded-[4px]'
-            : 'scrollbar-hide'
-        }`}
+        className={`h-full overflow-y-auto ${displayScrollbar ? 'scrollbar-surface' : 'scrollbar-hide'}`}
         onScroll={handleScroll}
         onMouseLeave={handleListMouseLeave}
-        style={{
-          scrollbarWidth: displayScrollbar ? 'thin' : 'none',
-          scrollbarColor: 'var(--color-ts-border-strong) var(--color-ts-surface)'
-        }}
+        style={!displayScrollbar ? { scrollbarWidth: 'none' } : undefined}
       >
         {items.map((item, index) => (
           <AnimatedItem
