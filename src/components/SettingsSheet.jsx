@@ -50,6 +50,7 @@ const SettingsSheet = ({
   const [targetDateInput, setTargetDateInput] = useState(targetDate || "")
   const [currentTopicInput, setCurrentTopicInput] = useState(currentTopic || "")
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
 
   if (open !== prevOpen) {
     setPrevOpen(open)
@@ -59,6 +60,7 @@ const SettingsSheet = ({
       setGoalTextInput(goalText || "")
       setTargetDateInput(targetDate || "")
       setCurrentTopicInput(currentTopic || "")
+      setError(null)
     }
   }
 
@@ -80,6 +82,7 @@ const SettingsSheet = ({
 
   const handleSave = async () => {
     setSaving(true)
+    setError(null)
     try {
       const res = await fetch('/api/settings', {
         method: 'POST',
@@ -92,13 +95,16 @@ const SettingsSheet = ({
           currentTopic: currentTopicInput.trim(),
         }),
       })
-      if (!res.ok) throw new Error('save failed')
+      if (!res.ok) {
+        throw new Error(res.status === 429 ? "Too many requests — try again in a moment" : "Save failed, try again")
+      }
       const data = await res.json()
       onSaved(data)
       setOpen(false)
-    } catch {
-      // Nice-to-have dialog, not core functionality — leave it open with
-      // whatever the user typed so they can just retry.
+    } catch (err) {
+      // Leave the sheet open with whatever was typed so they can just
+      // retry, but say why it didn't save instead of failing silently.
+      setError(err.message)
     } finally {
       setSaving(false)
     }
@@ -189,6 +195,7 @@ const SettingsSheet = ({
           </div>
         </div>
 
+        {error ? <p className="text-sm text-red-400 px-4">{error}</p> : null}
         <SheetFooter className="flex-row justify-end">
           {/* outline variant's default bg-background/border are tuned for
               sitting on the page background — too low-contrast against this

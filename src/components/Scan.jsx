@@ -64,6 +64,12 @@ const Scan = () => {
     const doScan = async () => {
       try {
         const res = await fetch('/api/scan', { method: 'POST' })
+        // A 429 (rate limited) or 403 (read-only deployment) body isn't
+        // JSON — parsing it unconditionally would throw and land on the
+        // same generic "error" state as a real failure, telling whoever
+        // just tapped the tag nothing useful about what to do next.
+        if (res.status === 429) return setStatus("rate-limited")
+        if (!res.ok) return setStatus("error")
         const data = await res.json()
         setStatus(data.status)
       } catch {
@@ -93,6 +99,9 @@ const Scan = () => {
           </div>
           <p className="text-2xl font-bold text-red-400">Study session ended!</p>
         </div>
+      )}
+      {status === "rate-limited" && (
+        <p className="text-xl text-red-400">Too many taps — wait a minute and try again</p>
       )}
       {status === "error" && (
         <p className="text-xl text-red-400">Something went wrong</p>

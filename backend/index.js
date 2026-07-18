@@ -157,13 +157,21 @@ ORDER BY start_time DESC
   res.json(result.rows);
 });
 
+// sessions.id is a SERIAL (Postgres int4) — Number.isInteger(id) alone
+// passes for something like 100000000000000000000 (still a whole number
+// in JS's float representation), which then reaches the DB as an
+// out-of-range integer and throws a raw Postgres error instead of a clean
+// 400. Bounding against int4's actual range catches that before the query.
+const MAX_POSTGRES_INT4 = 2147483647;
+const isValidSessionId = (id) => Number.isInteger(id) && id > 0 && id <= MAX_POSTGRES_INT4;
+
 app.patch("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
   const id = Number(req.params.id);
   const startDate = new Date(req.body.start_time);
   const endDate = new Date(req.body.end_time);
 
   if (
-    !Number.isInteger(id) ||
+    !isValidSessionId(id) ||
     Number.isNaN(startDate.getTime()) ||
     Number.isNaN(endDate.getTime())
   ) {
@@ -183,7 +191,7 @@ app.patch("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
 
 app.delete("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
   const id = Number(req.params.id);
-  if (!Number.isInteger(id)) return res.status(400).json({ error: "invalid id" });
+  if (!isValidSessionId(id)) return res.status(400).json({ error: "invalid id" });
 
   const result = await pool.query("DELETE FROM sessions WHERE id = $1 RETURNING id", [id]);
   if (result.rows.length === 0) return res.status(404).json({ error: "session not found" });
@@ -1232,3 +1240,18 @@ ORDER BY start_time
     res.status(503).json({ error: "tip unavailable" })
   }
 });
+
+// Catches everything the routes above don't handle themselves — mainly
+// unexpected DB errors from the core CRUD routes, which have no try/catch
+// of their own and rely on Express 5's automatic forwarding of rejected
+// promises to error-handling middleware like this one. Logs the real
+// error server-side (still visible in `docker logs`) but only ever sends
+// a generic message to the client — Express's own default handler would
+// otherwise leak the full stack trace (file paths, library internals) in
+// the response body, which NODE_ENV=production alone doesn't prevent once
+// a custom error handler like this is registered.
+app.use((err, req, res, next) => {
+  console.error(`[${req.method} ${req.path}] unhandled error:`, err.stack)
+  if (res.headersSent) return next(err)
+  res.status(500).json({ error: "something went wrong" })
+})

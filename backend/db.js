@@ -24,4 +24,15 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 })
 
+// pg-pool emits 'error' when an already-idle client hits a connection
+// problem (Postgres restarting, a dropped network connection) — Node's
+// EventEmitter throws and crashes the whole process if nothing is
+// listening for that specific event. A crash-prone process defeats the
+// purpose of the try/catch and error-handling middleware in index.js, so
+// this just logs it — the pool itself recovers by opening a new
+// connection on the next query.
+pool.on('error', (err) => {
+  console.error('[pg pool] unexpected error on idle client:', err.message)
+})
+
 export default pool
