@@ -24,6 +24,14 @@ const AIInsight = ({ refreshToken }) => {
       setStatus("loading")
       try {
         const res = await fetch('/api/insights')
+        // A 429 here is us throttling our own frontend (three components
+        // share one LLM rate limit budget, see backend/index.js), not
+        // Ollama being unavailable — worth telling the user, unlike a
+        // genuine failure which fails quietly below.
+        if (res.status === 429) {
+          if (!cancelled) setStatus("rate-limited")
+          return
+        }
         if (!res.ok) throw new Error('insights request failed')
         const data = await res.json()
         if (!cancelled) {
@@ -43,7 +51,9 @@ const AIInsight = ({ refreshToken }) => {
 
   // Fail quietly — this is a nice-to-have, not core functionality. If Ollama
   // isn't running (e.g. local dev without the container), the dashboard
-  // should look exactly like it did before this feature existed.
+  // should look exactly like it did before this feature existed. A
+  // rate-limited response is different: it's actionable (wait and retry),
+  // so it gets its own visible state below instead of vanishing.
   if (status === "error") return null
 
   return (
@@ -63,6 +73,13 @@ const AIInsight = ({ refreshToken }) => {
           <div className="flex-1 flex items-center gap-3">
             <IconSparkle className="text-ts-accent shrink-0" size={16} />
             <p className="text-sm text-ts-text-secondary">Thinking about your week…</p>
+          </div>
+        ) : status === "rate-limited" ? (
+          <div className="flex-1 flex items-center gap-3">
+            <IconSparkle className="text-ts-accent shrink-0" size={16} />
+            <p className="text-sm text-ts-text-secondary">
+              Too many requests to the AI just now — try again in a minute.
+            </p>
           </div>
         ) : (
           <div className="flex-1 flex flex-col divide-y divide-ts-border pt-2 xl:justify-center">

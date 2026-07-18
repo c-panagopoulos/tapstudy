@@ -9,23 +9,32 @@ import { fadeUp } from "../lib/animations"
 // day) — so there's no loading delay worth showing.
 const DailyTip = ({ refreshToken }) => {
   const [tip, setTip] = useState(null)
+  const [rateLimited, setRateLimited] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     fetch('/api/tips/daily')
       .then((res) => {
+        // Same shared LLM rate-limit budget as AIInsight — a 429 means we
+        // throttled ourselves, not that this feature is broken, so it gets
+        // a visible message instead of silently vanishing like other
+        // failures below.
+        if (res.status === 429) {
+          if (!cancelled) setRateLimited(true)
+          return null
+        }
         if (!res.ok) throw new Error('tip request failed')
         return res.json()
       })
       .then((data) => {
-        if (!cancelled) setTip(data.tip)
+        if (!cancelled && data) setTip(data.tip)
       })
       .catch(() => {})
     return () => { cancelled = true }
   }, [refreshToken])
 
   // Fail quietly, same as AIInsight — a missing tip shouldn't be noticeable.
-  if (!tip) return null
+  if (!tip && !rateLimited) return null
 
   return (
     <motion.div
@@ -34,7 +43,9 @@ const DailyTip = ({ refreshToken }) => {
       className="flex items-center gap-3 bg-ts-surface border border-ts-border rounded-2xl px-5 py-4"
     >
       <IconBulb className="text-ts-accent shrink-0" size={16} />
-      <p className="text-sm text-ts-text-secondary">{tip}</p>
+      <p className="text-sm text-ts-text-secondary">
+        {rateLimited ? "Too many requests to the AI just now — try again in a minute." : tip}
+      </p>
     </motion.div>
   )
 }
