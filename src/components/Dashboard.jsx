@@ -218,10 +218,18 @@ const Dashboard = () => {
                 <FlipButton
                   flipped={isLive}
                   onClick={toggleSession}
-                  className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity"
+                  className="text-[13px] font-medium hover:opacity-90 transition-opacity"
                 >
-                  <FlipButtonFront>+ New session</FlipButtonFront>
-                  <FlipButtonBack>Stop session</FlipButtonBack>
+                  {/* Background lives on each face, not the shared FlipButton
+                      wrapper — the two faces need different colors (accent
+                      vs. destructive) so the flip is actually visible, not
+                      just the same-colored button with different text. */}
+                  <FlipButtonFront className="px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text">
+                    + New session
+                  </FlipButtonFront>
+                  <FlipButtonBack className="px-3.5 py-[7px] rounded-lg bg-destructive text-white">
+                    Stop session
+                  </FlipButtonBack>
                 </FlipButton>
               </>
             )}
