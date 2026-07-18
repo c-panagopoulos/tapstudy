@@ -7,8 +7,8 @@ const base = {
   strokeLinejoin: "round",
 }
 
-export const IconTargetArrow = ({ className, size = 14 }) => (
-  <svg className={className} width={size} height={size} {...base}>
+export const IconTargetArrow = ({ className, style, size = 14 }) => (
+  <svg className={className} style={style} width={size} height={size} {...base}>
     <circle cx="10" cy="14" r="7.5" />
     <circle cx="10" cy="14" r="3.5" />
     <path d="M10 14l9.5-9.5" />

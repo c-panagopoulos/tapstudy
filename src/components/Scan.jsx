@@ -66,7 +66,7 @@ const Scan = () => {
         const res = await fetch('/api/scan', { method: 'POST' })
         const data = await res.json()
         setStatus(data.status)
-      } catch (err) {
+      } catch {
         setStatus("error")
       }
     }

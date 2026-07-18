@@ -52,14 +52,9 @@ const AIInsight = ({ refreshToken }) => {
             <p className="text-sm text-ts-text-secondary">Thinking about your week…</p>
           </div>
         ) : (
-          // Spreading rows edge-to-edge with justify-between only reads well
-          // once there are enough of them — with fewer than 3 (all the
-          // patterns don't always apply) it leaves one lone gap that looks
-          // like a mistake rather than intentional spacing, so those cluster
-          // centered instead.
-          <div className={`flex-1 flex flex-col divide-y divide-ts-border ${insights.length >= 3 ? 'xl:justify-between' : 'xl:justify-center'}`}>
+          <div className="flex-1 flex flex-col divide-y divide-ts-border pt-2 xl:justify-center">
             {insights.map((text, i) => (
-              <div key={i} className="flex items-center gap-3 py-3 xl:py-4">
+              <div key={i} className="flex items-center gap-3 pb-3">
                 <IconSparkle className="text-ts-accent shrink-0" size={16} />
                 <p className="text-sm text-ts-text-secondary">{text}</p>
               </div>
