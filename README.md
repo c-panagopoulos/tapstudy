@@ -165,6 +165,25 @@ just hidden in the UI, so it's safe to expose even if someone calls the API
 directly. Useful for a live demo alongside a private read-write instance,
 without forking the codebase.
 
+Two more layers built in for exposing this on the public internet (e.g. a
+cheap VPS behind Cloudflare): per-IP rate limiting (a general limit across
+`/api/`, a stricter one on the LLM-backed routes, since even a cache hit
+costs a DB round trip and a miss triggers a real Ollama call — see
+`backend/index.js`, prefers Cloudflare's `CF-Connecting-IP` header when
+present so limits key on the real visitor, not Cloudflare's edge IP), and
+per-container memory/CPU caps (`TAPSTUDY_MEM_LIMIT`/`OLLAMA_MEM_LIMIT` etc.
+in `.env.example`) so a spike can't take down a small box.
+
+That covers the app itself — two more things belong at the infrastructure
+layer when actually renting a server for this:
+- **Cloudflare Tunnel** (`cloudflared`) instead of plain DNS + orange-cloud
+  proxying — the server makes an outbound connection to Cloudflare, so no
+  inbound port ever needs to be open, which also closes the "someone finds
+  the origin IP and hits it directly, bypassing Cloudflare entirely" gap
+  that plain proxying leaves open.
+- If not using a Tunnel, firewall the box to only accept inbound traffic
+  from Cloudflare's published IP ranges, plus SSH from your own IP only.
+
 ## Tech stack
 
 - **Frontend** — React 19, Vite, Tailwind CSS v4, Framer Motion, Recharts

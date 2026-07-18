@@ -1,6 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import rateLimit from "express-rate-limit";
 import pool from "./db.js";
 
 dotenv.config({ quiet: true });
@@ -12,6 +13,46 @@ app.listen(port, '0.0.0.0', () => {
   console.log(`Listening on port ${port}`)
 })
 
+// nginx (docker/nginx.conf) always proxies to Express from localhost inside
+// the same container, so "trust the client-supplied X-Forwarded-For only
+// when the connecting peer is loopback" is both correct and safe here,
+// regardless of how many hops (e.g. Cloudflare) sit in front of nginx
+// itself — unlike a numeric trust-proxy setting, this doesn't depend on
+// guessing the exact hop count right.
+app.set('trust proxy', 'loopback')
+
+// Prefer Cloudflare's own header when present — it's Cloudflare's
+// guaranteed-accurate "this is the real visitor" value, not something a
+// client can spoof by hand the way an arbitrary X-Forwarded-For entry
+// theoretically could be. Falls back to req.ip (populated via the
+// trust-proxy setting above) for direct/non-Cloudflare access, e.g. the
+// homelab instance over Tailscale.
+const clientIp = (req) => req.headers['cf-connecting-ip'] || req.ip
+
+// General safety net on every /api/ route — generous enough that normal
+// dashboard polling (sessions/daily-stats every 5s) never gets close, but
+// enough to blunt a naive flood against a small VPS.
+const generalLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  keyGenerator: clientIp,
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+
+// Stricter limit for the LLM-touching routes specifically — even a cache
+// hit still costs a DB round trip, and a cache miss triggers a real Ollama
+// generation. The frontend only ever fetches these on mount/refreshToken
+// change (not on the 5s poll), so a real visitor never comes close to this.
+const llmLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 15,
+  keyGenerator: clientIp,
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+
+app.use('/api/', generalLimiter)
 app.use(cors());
 app.use(express.json());
 
@@ -928,7 +969,7 @@ const getCachedOrGenerate = async (tableName, valueColumn, factsKey, generateFn,
   return value
 }
 
-app.get("/api/insights", async (req, res) => {
+app.get("/api/insights", llmLimiter, async (req, res) => {
   try {
     const sessionsResult = await pool.query(`
 SELECT start_time, end_time
@@ -992,7 +1033,7 @@ const buildChartDescriptionFallback = (f) =>
 // own facts/examples instead of a new prompt — same facts a sighted user
 // already sees represented visually in the bar chart, just spoken. Scoped
 // to the 7-day view only (see ChartDescription.jsx for the 30D/90D case).
-app.get("/api/insights/chart-description", async (req, res) => {
+app.get("/api/insights/chart-description", llmLimiter, async (req, res) => {
   try {
     const sessionsResult = await pool.query(`
 SELECT start_time, end_time
@@ -1133,7 +1174,7 @@ const pickStableIndex = (seed, length) => {
   return (hash >>> 0) % length
 }
 
-app.get("/api/tips/daily", async (req, res) => {
+app.get("/api/tips/daily", llmLimiter, async (req, res) => {
   try {
     const sessionsResult = await pool.query(`
 SELECT start_time, end_time
