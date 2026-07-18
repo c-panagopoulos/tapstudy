@@ -190,7 +190,15 @@ const SettingsSheet = ({
         </div>
 
         <SheetFooter className="flex-row justify-end">
-          <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
+          {/* outline variant's default bg-background/border are tuned for
+              sitting on the page background — too low-contrast against this
+              sheet's lighter ts-surface panel, so override both here. */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setOpen(false)}
+            className="bg-transparent border-ts-border-strong"
+          >
             Cancel
           </Button>
           <Button size="sm" onClick={handleSave} disabled={saving}>

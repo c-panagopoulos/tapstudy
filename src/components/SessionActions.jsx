@@ -114,7 +114,12 @@ const SessionActions = ({ session, onChanged }) => {
           </div>
 
           <DialogFooter className="sm:justify-center">
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditOpen(false)}
+              className="bg-transparent border-ts-border-strong"
+            >
               Cancel
             </Button>
             <Button size="sm" onClick={handleSave} disabled={busy}>
@@ -139,7 +144,12 @@ const SessionActions = ({ session, onChanged }) => {
           </DialogHeader>
           <p className="text-sm text-ts-text-secondary text-center py-2">This can't be undone.</p>
           <DialogFooter className="sm:justify-center">
-            <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteOpen(false)}
+              className="bg-transparent border-ts-border-strong"
+            >
               Cancel
             </Button>
             <Button variant="destructive" size="sm" onClick={handleDelete} disabled={busy}>
