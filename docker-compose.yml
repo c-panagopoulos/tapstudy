@@ -17,6 +17,7 @@ services:
       DAILY_MINIMUM_MINUTES: ${DAILY_MINIMUM_MINUTES:-20}
       READ_ONLY: ${READ_ONLY:-false}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+      TZ: ${TZ:-Europe/Athens}
     volumes:
       - tapstudy_pgdata:/var/lib/postgresql/data
     # Caps so a spike (or an attack on a public-facing instance) can't take

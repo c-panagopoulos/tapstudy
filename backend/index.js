@@ -67,6 +67,14 @@ const blockIfReadOnly = (req, res, next) => {
   next()
 }
 
+// Every "what calendar day is this" calculation (streaks, today/yesterday
+// totals, every insight pattern, the daily tip's stable index, the chart's
+// day buckets) is computed in this timezone. Defaults to the original
+// deployment's own — self-hosting this from elsewhere means overriding it,
+// otherwise sessions get bucketed into the wrong day from that user's
+// perspective.
+const APP_TIMEZONE = process.env.TZ || "Europe/Athens"
+
 // Self-healing for containers created before the settings table existed —
 // schema.sql only runs on a brand-new Postgres data dir, so this covers
 // anyone upgrading an already-running deployment without a manual migration.
@@ -217,6 +225,7 @@ app.get("/api/settings", async (req, res) => {
     targetDate: result.rows[0].target_date,
     currentTopic: result.rows[0].current_topic,
     readOnly: READ_ONLY,
+    timezone: APP_TIMEZONE,
   });
 });
 
@@ -291,32 +300,46 @@ app.get("/api/stats/daily", async (req, res) => {
   // Zero-filled via generate_series so a day with no sessions still shows up
   // as an empty bar instead of being skipped — otherwise the chart silently
   // compresses a gap day out and mislabels an N-day span as "Last N days".
+  // APP_TIMEZONE is env-config, not user input, but bound as a parameter
+  // ($1::text) rather than string-interpolated anyway — AT TIME ZONE
+  // accepts any text expression, so there's no need for the literal form.
+  //
+  // s.start_time needs a *double* conversion, unlike NOW(): NOW() is
+  // already `timestamptz` (an absolute instant), so `NOW() AT TIME ZONE $1`
+  // correctly renders it as $1's local wall-clock time. s.start_time is a
+  // naive `timestamp` column that stores UTC wall-clock digits (see
+  // schema.sql) — `s.start_time AT TIME ZONE $1` alone would instead
+  // *misinterpret* those UTC digits as if they were already $1-local and
+  // shift them the wrong way, silently misbucketing any session within
+  // ~3 hours of UTC midnight into the wrong calendar day. Explicitly
+  // tagging it as UTC first (`AT TIME ZONE 'UTC'`, producing a real
+  // timestamptz) before converting to $1 is the correct two-step form.
   const result = await pool.query(`
 SELECT
   TO_CHAR(d::date, 'YYYY-MM-DD') AS day,
   COALESCE(ROUND(EXTRACT(EPOCH FROM SUM(s.end_time - s.start_time)) / 60, 1), 0) AS total_minutes
 FROM generate_series(
-  (NOW() AT TIME ZONE 'Europe/Athens')::date - INTERVAL '${days - 1} days',
-  (NOW() AT TIME ZONE 'Europe/Athens')::date,
+  (NOW() AT TIME ZONE $1::text)::date - INTERVAL '${days - 1} days',
+  (NOW() AT TIME ZONE $1::text)::date,
   INTERVAL '1 day'
 ) AS d
 LEFT JOIN sessions s
-  ON DATE(s.start_time AT TIME ZONE 'Europe/Athens') = d::date
+  ON DATE((s.start_time AT TIME ZONE 'UTC') AT TIME ZONE $1::text) = d::date
   AND s.end_time IS NOT NULL
   AND EXTRACT(EPOCH FROM (s.end_time - s.start_time)) >= 60
 GROUP BY d
 ORDER BY d
-  `);
+  `, [APP_TIMEZONE]);
   res.json(result.rows);
 });
 
-const athensDayKey = (date) => date.toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
+const appDayKey = (date) => date.toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE })
 
 // Hour-of-day as a decimal (e.g. 18:30 -> 18.5), so "average start time"
 // across several sessions is a plain arithmetic mean.
-const athensHourDecimal = (date) => {
+const appHourDecimal = (date) => {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Athens', hour: '2-digit', minute: '2-digit', hour12: false
+    timeZone: APP_TIMEZONE, hour: '2-digit', minute: '2-digit', hour12: false
   }).formatToParts(date)
   const h = Number(parts.find(p => p.type === 'hour').value)
   const m = Number(parts.find(p => p.type === 'minute').value)
@@ -347,7 +370,7 @@ const formatMinutesForProse = (minutes) => {
 // so we can look at time-of-day and session length, and compares this
 // 7-day window against the previous one for a week-over-week read.
 const buildInsightFacts = (sessions) => {
-  const today = athensDayKey(new Date())
+  const today = appDayKey(new Date())
   const todayDate = new Date(`${today}T00:00:00Z`)
   const daysAgo = (n) => {
     const d = new Date(todayDate)
@@ -375,7 +398,7 @@ const buildInsightFacts = (sessions) => {
 
   for (const s of sessions) {
     const start = new Date(s.start_time)
-    const dayKey = athensDayKey(start)
+    const dayKey = appDayKey(start)
     const dayDate = new Date(`${dayKey}T00:00:00Z`)
     const durationMin = (new Date(s.end_time) - start) / 60000
 
@@ -383,7 +406,7 @@ const buildInsightFacts = (sessions) => {
     if (bucketIndex === 0) {
       weekBuckets[0].days.add(dayKey)
       weekBuckets[0].durations.push(durationMin)
-      weekBuckets[0].startHours.push(athensHourDecimal(start))
+      weekBuckets[0].startHours.push(appHourDecimal(start))
       dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + durationMin)
     } else if (bucketIndex >= 1 && bucketIndex <= 3) {
       weekBuckets[bucketIndex].days.add(dayKey)
@@ -401,7 +424,7 @@ const buildInsightFacts = (sessions) => {
   // the app was already running before this window began; once any history
   // predates the window, it's a fully real 7-day window again.
   const hasEarlierHistory = sessions.some((s) => {
-    const d = new Date(`${athensDayKey(new Date(s.start_time))}T00:00:00Z`)
+    const d = new Date(`${appDayKey(new Date(s.start_time))}T00:00:00Z`)
     return d < currentWeekStart
   })
   let windowDays = 7
@@ -418,8 +441,8 @@ const buildInsightFacts = (sessions) => {
   // Last 3 days, most-recent-last, to spot a declining trend. "Today" may
   // legitimately be low just because the day isn't over — that's fine, the
   // nudge ("even 20 minutes keeps it going") still makes sense either way.
-  const twoDaysAgoMinutes = dailyTotals.get(athensDayKey(daysAgo(2))) || 0
-  const yesterdayMinutes = dailyTotals.get(athensDayKey(daysAgo(1))) || 0
+  const twoDaysAgoMinutes = dailyTotals.get(appDayKey(daysAgo(2))) || 0
+  const yesterdayMinutes = dailyTotals.get(appDayKey(daysAgo(1))) || 0
   const todayMinutes = dailyTotals.get(today) || 0
   const decliningTrend = twoDaysAgoMinutes > 0 && twoDaysAgoMinutes > yesterdayMinutes && yesterdayMinutes > todayMinutes
 
@@ -448,7 +471,7 @@ const buildInsightFacts = (sessions) => {
   const weekDayEntries = []
   for (let n = 0; n < windowDays; n++) {
     const d = daysAgo(n)
-    weekDayEntries.push({ total: dailyTotals.get(athensDayKey(d)) || 0, dow: d.getUTCDay() })
+    weekDayEntries.push({ total: dailyTotals.get(appDayKey(d)) || 0, dow: d.getUTCDay() })
   }
   const peakEntry = weekDayEntries.reduce((best, e) => (e.total > best.total ? e : best), weekDayEntries[0])
   const peakDay = peakEntry.total > 0 ? DOW_NAMES[peakEntry.dow] : null
@@ -554,7 +577,7 @@ const buildFactsWithGoal = async (sessions) => {
   let projectedTotalDuration = null
   let targetDateFormatted = null
   if (targetDate) {
-    const today = new Date(`${athensDayKey(new Date())}T00:00:00Z`)
+    const today = new Date(`${appDayKey(new Date())}T00:00:00Z`)
     const target = new Date(`${targetDate}T00:00:00Z`)
     const diffDays = Math.round((target - today) / 86400000)
     if (diffDays > 0) {
@@ -1193,7 +1216,7 @@ ORDER BY start_time
     const category = matched ? matched.key : "general"
     const pool_ = DAILY_TIPS[category]?.length ? DAILY_TIPS[category] : DAILY_TIPS.general
 
-    const today = athensDayKey(new Date())
+    const today = appDayKey(new Date())
     const tip = pool_[pickStableIndex(`${today}:${category}`, pool_.length)]
     res.json({ tip, category })
   } catch (err) {

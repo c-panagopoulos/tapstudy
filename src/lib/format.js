@@ -1,7 +1,12 @@
 const dayKey = (dateStr) => dateStr.slice(0, 10)
 
-const todayKey = () =>
-  new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' })
+// timezone comes from the backend's /api/settings response (APP_TIMEZONE,
+// itself the TZ env var) — computing "today" in the browser's own local
+// zone instead would disagree with how the backend bucketed dailyStats,
+// wrongly shifting today's total to yesterday's (or vice versa) whenever
+// the viewer's timezone differs from the deployment's configured one.
+const todayKey = (timezone) =>
+  new Date().toLocaleDateString('en-CA', { timeZone: timezone })
 
 export const formatHoursMinutes = (rawMinutes) => {
   const totalMinutes = Math.round(rawMinutes)
@@ -11,11 +16,14 @@ export const formatHoursMinutes = (rawMinutes) => {
   return `${h}h ${m}m`
 }
 
-export const formatSessionTime = (start) => {
+export const formatSessionTime = (start, timezone) => {
   const date = new Date(start)
-  const isToday = date.toDateString() === new Date().toDateString()
-  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  const day = isToday ? 'today' : date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })
+  // Compare app-timezone day keys, not toDateString() (browser-local) — a
+  // session just before midnight in the app's timezone shouldn't read as
+  // "today" to a viewer whose browser happens to be a day ahead/behind.
+  const isToday = todayKey(timezone) === date.toLocaleDateString('en-CA', { timeZone: timezone })
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: timezone })
+  const day = isToday ? 'today' : date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', timeZone: timezone })
   return `${time} · ${day}`
 }
 
@@ -28,9 +36,9 @@ export const formatDuration = (start, end) => {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-export const computeStats = (dailyStats, liveMinutesToday = 0) => {
+export const computeStats = (dailyStats, liveMinutesToday = 0, timezone = 'UTC') => {
   const minutesByDay = new Map(dailyStats.map(s => [dayKey(s.day), Number(s.total_minutes)]))
-  const today = todayKey()
+  const today = todayKey(timezone)
 
   if (liveMinutesToday > 0) {
     minutesByDay.set(today, (minutesByDay.get(today) || 0) + liveMinutesToday)

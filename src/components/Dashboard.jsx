@@ -30,6 +30,7 @@ const Dashboard = () => {
   const [targetDate, setTargetDate] = useState("")
   const [currentTopic, setCurrentTopic] = useState("")
   const [readOnly, setReadOnly] = useState(false)
+  const [timezone, setTimezone] = useState('UTC')
   const [toastMessage, setToastMessage] = useState(null)
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
@@ -88,6 +89,7 @@ const Dashboard = () => {
       setTargetDate(data.targetDate || "")
       setCurrentTopic(data.currentTopic || "")
       setReadOnly(data.readOnly)
+      setTimezone(data.timezone || 'UTC')
     }
     fetchSettings()
   }, [])
@@ -163,7 +165,7 @@ const Dashboard = () => {
     ? (now - new Date(activeSession.start_time).getTime()) / 60000
     : 0
 
-  const { todayMinutes, periodTotal, activeDays, average, streak } = computeStats(dailyStats, liveMinutesToday)
+  const { todayMinutes, periodTotal, activeDays, average, streak } = computeStats(dailyStats, liveMinutesToday, timezone)
   const periodLabel = chartRangeDays === 7 ? "Weekly total" : `${chartRangeDays}-day total`
   const metMinimum = todayMinutes >= dailyMinimumMinutes
 
@@ -367,7 +369,7 @@ const Dashboard = () => {
                         />
                         <div className="min-w-0">
                           <p className="text-sm text-ts-text-primary truncate">
-                            {formatSessionTime(session.start_time)}
+                            {formatSessionTime(session.start_time, timezone)}
                           </p>
                           <p className="text-xs text-ts-text-faint truncate">
                             {active ? "currently in progress" : "completed"}
