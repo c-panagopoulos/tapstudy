@@ -1,5 +1,11 @@
 # TapStudy
 
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Ollama](https://img.shields.io/badge/AI-Ollama-000000?logo=ollama&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-self--hosted-2496ED?logo=docker&logoColor=white)
+
 A self-hosted study session tracker triggered by an NFC tag: tap your phone
 on a tag on your desk to start a session, tap again to stop it. No app to
 open, no timer to remember to start.
@@ -22,9 +28,13 @@ do that, so I built the tracker around it.
    `POST /api/scan` once: if there's no open session it starts one, if
    there's one running it closes it. A checkmark or stop animation confirms
    which one just happened.
-3. The dashboard (`/`) shows today/weekly/streak stats, a 7-day bar chart,
-   the session list, a curated daily study tip, and a short list of
-   AI-generated insights about recent study patterns.
+3. The dashboard (`/`) shows today/weekly/streak stats, a study-time bar
+   chart (7/30/90-day views), the session list, a curated daily study tip,
+   and a short list of AI-generated insights about recent study patterns.
+4. Settings (gear icon) let you set daily targets and, optionally, a study
+   goal — free-text goal, target date, current topic — which feeds two
+   extra insight patterns tying your stats to what you're actually working
+   toward, plus a pace projection once you're within reach of the deadline.
 
 ## Architecture
 
@@ -104,6 +114,21 @@ actually rely on, and small models are unreliable at arithmetic even at
   invented numbers — it kept stating a plausible-looking but wrong total.
   The fix wasn't a stronger instruction, it was pre-computing that total in
   code and handing it over as just another fact to copy.
+- **Free text gets the same "copy exactly" rule as numbers.** Once insights
+  could reference a user-written study goal, the model occasionally
+  paraphrased it instead of quoting it back — the fix was making the
+  verbatim-copy instruction explicit for text values too, not just numbers.
+
+The pattern catalog has grown past a dozen (declining trend, productive
+window, goal consistency, weekly shape, multi-week trend, deadline pace,
+and more), each still following the one-pattern-one-prompt rule above. That
+growth surfaced a second trust problem: a plain "first 3 patterns that
+match" selection let whichever category came first in the list win every
+slot on days it applied — a set study goal, for instance, could quietly
+crowd out everything else. Insights are now picked round-robin across
+categories (goal, trend, pattern, progress, fallback) instead of raw
+priority order, so the 3 shown are actually varied, not just whichever
+matched first.
 
 Before landing on this, I evaluated
 [optillm](https://github.com/codelion/optillm) (inference-time techniques
@@ -120,6 +145,25 @@ retrievalpractice.org), picked deterministically per day/category. Letting
 an LLM freely write or adapt study advice risked confidently-worded but
 made-up claims about learning science, which isn't a trade-off worth making
 for a one-line tip.
+
+## Accessibility
+
+The study-time chart has a screen-reader description (`aria-describedby`),
+generated the same LLM-primary way as the rest of the insights — but since
+this is the *only* way a blind or low-vision user gets anything out of the
+chart at all, it can't be allowed to just come back empty if Ollama is slow
+or down. If the LLM call fails, a plain JavaScript template built from the
+same pre-computed facts (peak day, trend, weekday/weekend split) is used
+instead, so a description is always present either way.
+
+## Read-only demo mode
+
+Set `READ_ONLY=true` (see `.env.example`) to run the same image as a
+public, look-but-don't-touch instance — every mutating route (`/api/scan`,
+session edit/delete, settings) is blocked with a 403 at the backend, not
+just hidden in the UI, so it's safe to expose even if someone calls the API
+directly. Useful for a live demo alongside a private read-write instance,
+without forking the codebase.
 
 ## Tech stack
 
