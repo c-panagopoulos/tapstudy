@@ -64,6 +64,11 @@ const AnimatedList = ({
   useEffect(() => {
     if (!enableArrowNavigation) return
     const handleKeyDown = e => {
+      // Global by necessity (items aren't individually focusable), but only
+      // meant to refine an existing mouse-hover selection — without this
+      // guard it hijacked Tab/arrow keys sitewide even when nothing here
+      // was hovered, breaking normal keyboard navigation on the whole page.
+      if (selectedIndex === -1) return
       if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
         e.preventDefault()
         setKeyboardNav(true)
