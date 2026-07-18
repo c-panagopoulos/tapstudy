@@ -497,6 +497,7 @@ const buildFactsWithGoal = async (sessions) => {
 const INSIGHT_PATTERNS = [
   {
     key: "decliningTrend",
+    category: "trend",
     applies: (f) => f.decliningTrend,
     factsFor: (f) => ({
       twoDaysAgo: f.twoDaysAgoDuration, yesterday: f.yesterdayDuration,
@@ -529,6 +530,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "productiveWindow",
+    category: "pattern",
     applies: (f) => f.productiveWindowStart !== null,
     factsFor: (f) => ({
       productiveWindowStart: f.productiveWindowStart, productiveWindowEnd: f.productiveWindowEnd,
@@ -547,6 +549,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "goalConsistency",
+    category: "goal",
     // goalText comes from the settings table (see /api/insights), not from
     // buildInsightFacts — merged into facts before pattern matching. Only
     // fires once there's at least one active day so it never opens with "0%
@@ -566,6 +569,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "goalTopic",
+    category: "goal",
     applies: (f) => !!f.goalText && !!f.currentTopic,
     factsFor: (f) => ({ goalText: f.goalText, currentTopic: f.currentTopic }),
     examples: [
@@ -581,6 +585,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "weekOverWeek",
+    category: "trend",
     applies: (f) => f.prevConsistencyPct > 0 && f.consistencyDeltaPct >= 15,
     factsFor: (f) => ({
       consistencyPct: f.consistencyPct, prevConsistencyPct: f.prevConsistencyPct,
@@ -595,6 +600,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "perfectWeek",
+    category: "progress",
     // windowDays >= 4 so a brand-new tracker's first 1-2 days can't call
     // themselves a "perfect streak" — the window shrinks to actual days of
     // use (see windowDays above), so this only fires once that's meaningful.
@@ -615,6 +621,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "consistencyProjection",
+    category: "progress",
     // windowDays (not always 7) shrinks to actual days of app use for a
     // brand-new tracker — see windowDays above — so a 3-day-old app doesn't
     // get told it "missed" days before it existed.
@@ -636,6 +643,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "usualTime",
+    category: "pattern",
     applies: (f) => f.sessionCount >= 3 && f.avgStartTime !== null,
     factsFor: (f) => ({ avgStartTime: f.avgStartTime, avgSessionDuration: f.avgSessionDuration }),
     examples: [
@@ -651,6 +659,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "noDataYet",
+    category: "fallback",
     applies: (f) => f.sessionCount === 0,
     factsFor: () => ({}),
     examples: [
@@ -662,6 +671,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "weeklyShape",
+    category: "pattern",
     applies: (f) => f.activeDays >= 3 && f.peakDay !== null,
     factsFor: (f) => ({
       peakDay: f.peakDay, trendDirection: f.trendDirection,
@@ -680,6 +690,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "forecastProjection",
+    category: "progress",
     applies: (f) => !!f.goalText && f.daysRemaining !== null && f.daysRemaining > 0,
     factsFor: (f) => ({
       goalText: f.goalText, daysRemaining: f.daysRemaining,
@@ -698,6 +709,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "multiWeekTrend",
+    category: "trend",
     applies: (f) => f.weeksOfHistory >= 3,
     factsFor: (f) => ({ trendDirection: f.multiWeekTrendDirection }),
     examples: [
@@ -717,6 +729,7 @@ const INSIGHT_PATTERNS = [
   },
   {
     key: "weeklySummary",
+    category: "fallback",
     applies: (f) => f.sessionCount > 0, // guaranteed filler, but noDataYet covers the zero case better
     factsFor: (f) => ({ activeDays: f.activeDays, weeklyTotalDuration: f.weeklyTotalDuration }),
     examples: [
@@ -731,6 +744,37 @@ const INSIGHT_PATTERNS = [
     ],
   },
 ]
+
+// Picks up to 3 patterns for /api/insights, guaranteeing variety instead of
+// pure array-position priority — a plain "first 3 that match" let a couple
+// of high-priority categories (e.g. goal) fill every slot on any day they
+// applied, starving everything else. Round 0 takes at most one match per
+// category, walking categories in priority order; only if that still isn't
+// enough (some categories didn't match at all today) do later rounds allow
+// a 2nd/3rd match from an already-covered category, so 3 slots still get
+// filled whenever enough patterns match somewhere, just never at the cost
+// of variety when variety is actually available.
+const INSIGHT_CATEGORY_ORDER = ["goal", "trend", "pattern", "progress", "fallback"]
+const selectInsightPatterns = (facts) => {
+  const matchesByCategory = Object.fromEntries(
+    INSIGHT_CATEGORY_ORDER.map((category) => [
+      category,
+      INSIGHT_PATTERNS.filter((p) => p.category === category && p.applies(facts)),
+    ])
+  )
+
+  const selected = []
+  for (let round = 0; selected.length < 3; round++) {
+    const before = selected.length
+    for (const category of INSIGHT_CATEGORY_ORDER) {
+      if (selected.length >= 3) break
+      const candidate = matchesByCategory[category][round]
+      if (candidate) selected.push(candidate)
+    }
+    if (selected.length === before) break // nothing left anywhere, stop looping
+  }
+  return selected
+}
 
 // Default stays deliberately small so cloning this repo works on modest
 // self-hosted hardware (a Pi, an old NUC, a budget VPS) out of the box —
@@ -783,7 +827,7 @@ WHERE end_time IS NOT NULL
 ORDER BY start_time
     `);
     const facts = await buildFactsWithGoal(sessionsResult.rows)
-    const patterns = INSIGHT_PATTERNS.filter((p) => p.applies(facts)).slice(0, 3)
+    const patterns = selectInsightPatterns(facts)
 
     // Fingerprint of exactly what would be sent to the LLM — same patterns,
     // same facts, same day rollover included (today's numbers shift the
