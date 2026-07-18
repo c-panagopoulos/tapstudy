@@ -9,6 +9,7 @@ import {
   SheetDescription,
   SheetFooter,
 } from "./animate-ui/components/radix/sheet"
+import { Button } from "./animate-ui/components/buttons/button"
 
 const MAX_MINUTES = 24 * 60 // a day is the only sane upper bound for a daily target
 const MAX_GOAL_LENGTH = 200
@@ -106,12 +107,9 @@ const SettingsSheet = ({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <button
-          aria-label="Settings"
-          className="p-2 rounded-lg border border-ts-border text-ts-text-muted hover:text-ts-text-primary hover:border-ts-border-strong transition-colors"
-        >
+        <Button variant="outline" size="icon" aria-label="Settings">
           <Settings size={16} />
-        </button>
+        </Button>
       </SheetTrigger>
       <SheetContent
         onKeyDown={handleContentKeyDown}
@@ -192,24 +190,12 @@ const SettingsSheet = ({
         </div>
 
         <SheetFooter className="flex-row justify-end">
-          <button
-            onClick={() => setOpen(false)}
-            // border-ts-border (used elsewhere for this same "quiet
-            // button" look) is nearly invisible here specifically — this
-            // button sits on the sheet's ts-surface background, and the
-            // two colors are too close in lightness to read as an outline;
-            // border-ts-border-strong is what actually shows up against it.
-            className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg border border-ts-border-strong text-ts-text-secondary hover:text-ts-text-primary transition-colors"
-          >
+          <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
             Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity disabled:opacity-50"
-          >
+          </Button>
+          <Button size="sm" onClick={handleSave} disabled={saving}>
             {saving ? "Saving…" : "Save changes"}
-          </button>
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>

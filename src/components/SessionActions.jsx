@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "./animate-ui/components/radix/dialog"
+import { Button } from "./animate-ui/components/buttons/button"
 
 // datetime-local inputs need "YYYY-MM-DDTHH:mm" in the browser's local time
 // (no timezone suffix) — using the Date object's local getters here, not
@@ -18,9 +19,6 @@ const toLocalInputValue = (isoString) => {
   const pad = (n) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
-
-const buttonClassName =
-  "text-[13px] font-medium px-3.5 py-[7px] rounded-lg transition-colors"
 
 // One component owns both dialogs (edit + delete-confirm) for a single
 // session row, plus the hover-reveal trigger icons — kept together since
@@ -116,19 +114,12 @@ const SessionActions = ({ session, onChanged }) => {
           </div>
 
           <DialogFooter className="sm:justify-center">
-            <button
-              onClick={() => setEditOpen(false)}
-              className={`${buttonClassName} border border-ts-border text-ts-text-secondary hover:text-ts-text-primary hover:border-ts-border-strong`}
-            >
+            <Button variant="outline" size="sm" onClick={() => setEditOpen(false)}>
               Cancel
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={busy}
-              className={`${buttonClassName} bg-ts-accent text-ts-accent-text hover:opacity-90 disabled:opacity-50`}
-            >
+            </Button>
+            <Button size="sm" onClick={handleSave} disabled={busy}>
               {busy ? "Saving…" : "Save changes"}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -148,19 +139,12 @@ const SessionActions = ({ session, onChanged }) => {
           </DialogHeader>
           <p className="text-sm text-ts-text-secondary text-center py-2">This can't be undone.</p>
           <DialogFooter className="sm:justify-center">
-            <button
-              onClick={() => setDeleteOpen(false)}
-              className={`${buttonClassName} border border-ts-border text-ts-text-secondary hover:text-ts-text-primary hover:border-ts-border-strong`}
-            >
+            <Button variant="outline" size="sm" onClick={() => setDeleteOpen(false)}>
               Cancel
-            </button>
-            <button
-              onClick={handleDelete}
-              disabled={busy}
-              className={`${buttonClassName} bg-red-500/90 text-white hover:opacity-90 disabled:opacity-50`}
-            >
+            </Button>
+            <Button variant="destructive" size="sm" onClick={handleDelete} disabled={busy}>
               {busy ? "Deleting…" : "Delete"}
-            </button>
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
