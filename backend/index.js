@@ -1,7 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import pool from "./db.js";
 
 dotenv.config({ quiet: true });
@@ -26,8 +26,11 @@ app.set('trust proxy', 'loopback')
 // client can spoof by hand the way an arbitrary X-Forwarded-For entry
 // theoretically could be. Falls back to req.ip (populated via the
 // trust-proxy setting above) for direct/non-Cloudflare access, e.g. the
-// homelab instance over Tailscale.
-const clientIp = (req) => req.headers['cf-connecting-ip'] || req.ip
+// homelab instance over Tailscale. Wrapped in ipKeyGenerator either way —
+// express-rate-limit requires it for IPv6 addresses (collapses to a /56
+// subnet so rotating within it can't trivially bypass the limit) and
+// refuses to start without it, throwing ERR_ERL_KEY_GEN_IPV6 otherwise.
+const clientIp = (req) => ipKeyGenerator(req.headers['cf-connecting-ip'] || req.ip)
 
 // General safety net on every /api/ route — generous enough that normal
 // dashboard polling (sessions/daily-stats every 5s) never gets close, but
