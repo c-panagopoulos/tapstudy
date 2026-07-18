@@ -36,7 +36,11 @@ CREATE TABLE IF NOT EXISTS settings (
   daily_minimum_minutes INTEGER NOT NULL,
   CONSTRAINT settings_singleton CHECK (id = 1)
 )
-`).catch((err) => console.error('[startup] failed to ensure settings table:', err.message))
+`).then(() => pool.query(`
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS goal_text TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS target_date DATE;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS current_topic TEXT;
+`)).catch((err) => console.error('[startup] failed to ensure settings table:', err.message))
 
 pool.query(`
 CREATE TABLE IF NOT EXISTS insights_cache (
@@ -115,21 +119,26 @@ app.delete("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
   res.json({ deleted: id });
 });
 
+const MAX_GOAL_TEXT_LENGTH = 200;
+const MAX_CURRENT_TOPIC_LENGTH = 100;
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 app.get("/api/settings", async (req, res) => {
   let result = await pool.query(
-    "SELECT daily_goal_minutes, daily_minimum_minutes FROM settings WHERE id = 1"
+    "SELECT daily_goal_minutes, daily_minimum_minutes, goal_text, target_date::text, current_topic FROM settings WHERE id = 1"
   );
 
   // First run: nothing saved yet, so seed the row from the env vars (or
   // their fallback) and persist it — every request after this one reads
   // straight from the DB, so the env vars stop mattering once this exists.
+  // Goal fields have no env-var equivalent — they stay NULL until set.
   if (result.rows.length === 0) {
     const dailyGoalMinutes = Number(process.env.DAILY_GOAL_MINUTES) || 120;
     const dailyMinimumMinutes = Number(process.env.DAILY_MINIMUM_MINUTES) || 20;
     result = await pool.query(
       `INSERT INTO settings (id, daily_goal_minutes, daily_minimum_minutes)
        VALUES (1, $1, $2)
-       RETURNING daily_goal_minutes, daily_minimum_minutes`,
+       RETURNING daily_goal_minutes, daily_minimum_minutes, goal_text, target_date::text, current_topic`,
       [dailyGoalMinutes, dailyMinimumMinutes]
     );
   }
@@ -137,6 +146,9 @@ app.get("/api/settings", async (req, res) => {
   res.json({
     dailyGoalMinutes: result.rows[0].daily_goal_minutes,
     dailyMinimumMinutes: result.rows[0].daily_minimum_minutes,
+    goalText: result.rows[0].goal_text,
+    targetDate: result.rows[0].target_date,
+    currentTopic: result.rows[0].current_topic,
     readOnly: READ_ONLY,
   });
 });
@@ -152,15 +164,36 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
     return res.status(400).json({ error: "dailyGoalMinutes and dailyMinimumMinutes must be non-negative numbers" });
   }
 
+  const goalTextRaw = typeof req.body.goalText === "string" ? req.body.goalText.trim() : "";
+  if (goalTextRaw.length > MAX_GOAL_TEXT_LENGTH) {
+    return res.status(400).json({ error: `goalText must be ${MAX_GOAL_TEXT_LENGTH} characters or fewer` });
+  }
+  const goalText = goalTextRaw === "" ? null : goalTextRaw;
+
+  const currentTopicRaw = typeof req.body.currentTopic === "string" ? req.body.currentTopic.trim() : "";
+  if (currentTopicRaw.length > MAX_CURRENT_TOPIC_LENGTH) {
+    return res.status(400).json({ error: `currentTopic must be ${MAX_CURRENT_TOPIC_LENGTH} characters or fewer` });
+  }
+  const currentTopic = currentTopicRaw === "" ? null : currentTopicRaw;
+
+  let targetDate = null;
+  if (req.body.targetDate !== null && req.body.targetDate !== undefined && req.body.targetDate !== "") {
+    if (typeof req.body.targetDate !== "string" || !DATE_ONLY_RE.test(req.body.targetDate)) {
+      return res.status(400).json({ error: "targetDate must be a YYYY-MM-DD date string or null" });
+    }
+    targetDate = req.body.targetDate;
+  }
+
   await pool.query(
-    `INSERT INTO settings (id, daily_goal_minutes, daily_minimum_minutes)
-     VALUES (1, $1, $2)
+    `INSERT INTO settings (id, daily_goal_minutes, daily_minimum_minutes, goal_text, target_date, current_topic)
+     VALUES (1, $1, $2, $3, $4, $5)
      ON CONFLICT (id) DO UPDATE
-       SET daily_goal_minutes = $1, daily_minimum_minutes = $2`,
-    [dailyGoalMinutes, dailyMinimumMinutes]
+       SET daily_goal_minutes = $1, daily_minimum_minutes = $2,
+           goal_text = $3, target_date = $4, current_topic = $5`,
+    [dailyGoalMinutes, dailyMinimumMinutes, goalText, targetDate, currentTopic]
   );
 
-  res.json({ dailyGoalMinutes, dailyMinimumMinutes });
+  res.json({ dailyGoalMinutes, dailyMinimumMinutes, goalText, targetDate, currentTopic });
 });
 
 // Allow-listed so the query string can't be used to ask for an arbitrary
@@ -349,6 +382,21 @@ const buildInsightFacts = (sessions) => {
   }
 }
 
+// Goal fields live in the settings table, not in sessions — buildInsightFacts
+// stays session-only, this merges the two for callers that need both
+// (/api/insights and /api/tips/daily, which share the same pattern matching).
+// target_date isn't consumed by any pattern yet, so it's left out.
+const buildFactsWithGoal = async (sessions) => {
+  const settingsResult = await pool.query(
+    "SELECT goal_text, current_topic FROM settings WHERE id = 1"
+  )
+  return {
+    ...buildInsightFacts(sessions),
+    goalText: settingsResult.rows[0]?.goal_text ?? null,
+    currentTopic: settingsResult.rows[0]?.current_topic ?? null,
+  }
+}
+
 // Each pattern gets its own tiny, focused prompt (own example, own minimal
 // slice of the facts) instead of one prompt listing everything and asking
 // the model to pick — handing it several numbers at once and asking it to
@@ -403,6 +451,40 @@ const INSIGHT_PATTERNS = [
       {
         stats: { productiveWindowStart: "18:45", productiveWindowEnd: "19:00", longSessionCount: 2 },
         insight: "Your longest, most focused sessions consistently happen between 18:45 and 19:00 — a great window for your hardest tasks.",
+      },
+    ],
+  },
+  {
+    key: "goalConsistency",
+    // goalText comes from the settings table (see /api/insights), not from
+    // buildInsightFacts — merged into facts before pattern matching. Only
+    // fires once there's at least one active day so it never opens with "0%
+    // toward your goal" on a brand-new tracker.
+    applies: (f) => !!f.goalText && f.activeDays > 0,
+    factsFor: (f) => ({ goalText: f.goalText, consistencyPct: f.consistencyPct }),
+    examples: [
+      {
+        stats: { goalText: "Pass the AWS certification exam", consistencyPct: 86 },
+        insight: "You studied on 86% of days this week while working toward \"Pass the AWS certification exam\" — that steady pace is how it gets done.",
+      },
+      {
+        stats: { goalText: "Get comfortable with React hooks", consistencyPct: 29 },
+        insight: "Only 29% of days this week included time toward \"Get comfortable with React hooks\" — even a short session tomorrow helps keep it moving.",
+      },
+    ],
+  },
+  {
+    key: "goalTopic",
+    applies: (f) => !!f.goalText && !!f.currentTopic,
+    factsFor: (f) => ({ goalText: f.goalText, currentTopic: f.currentTopic }),
+    examples: [
+      {
+        stats: { goalText: "Pass the AWS certification exam", currentTopic: "IAM policies" },
+        insight: "Working on \"IAM policies\" is exactly the kind of groundwork that builds toward \"Pass the AWS certification exam\".",
+      },
+      {
+        stats: { goalText: "Get comfortable with React hooks", currentTopic: "useEffect cleanup functions" },
+        insight: "Digging into \"useEffect cleanup functions\" is a solid step toward \"Get comfortable with React hooks\".",
       },
     ],
   },
@@ -515,7 +597,7 @@ const generateOneInsight = async (pattern, facts) => {
   const examplesBlock = pattern.examples
     .map((ex, i) => `Example ${i + 1}\nStats: ${JSON.stringify(ex.stats)}\nInsight: ${ex.insight}`)
     .join("\n\n")
-  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy every number and time exactly as given — never invent, drop, or change them, and never convert between time formats (keep "18:45" as "18:45", not "6:45 PM"). Never do arithmetic on the numbers yourself — do not state a total, sum, or difference (e.g. "dropped by X minutes") unless that exact number appears below; only reference the numbers you were given, as given.
+  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy every number and time exactly as given — never invent, drop, or change them, and never convert between time formats (keep "18:45" as "18:45", not "6:45 PM"). Never do arithmetic on the numbers yourself — do not state a total, sum, or difference (e.g. "dropped by X minutes") unless that exact number appears below; only reference the numbers you were given, as given. Any text value (like a goal or topic) must be copied verbatim, word-for-word — never paraphrase, summarize, shorten, or reword it, even if it's long or oddly phrased.
 
 ${examplesBlock}
 
@@ -554,7 +636,7 @@ WHERE end_time IS NOT NULL
   AND start_time >= NOW() - INTERVAL '14 days'
 ORDER BY start_time
     `);
-    const facts = buildInsightFacts(sessionsResult.rows)
+    const facts = await buildFactsWithGoal(sessionsResult.rows)
     const patterns = INSIGHT_PATTERNS.filter((p) => p.applies(facts)).slice(0, 3)
 
     // Fingerprint of exactly what would be sent to the LLM — same patterns,
@@ -641,6 +723,16 @@ const DAILY_TIPS = {
     "Consistency beats intensity. A short daily habit compounds faster than sporadic marathon sessions.",
     "Spreading sessions across more days (distributed practice) beats the same total time in fewer, longer ones — you're already set up for it.",
   ],
+  goalConsistency: [
+    "Implementation intentions — deciding exactly when and where you'll study next — make you far more likely to actually follow through than a vague goal alone.",
+    "Break your goal into small milestones you can hit weekly. Progress toward a big goal is easiest to sustain when it's visible in small pieces.",
+    "Write your goal somewhere you'll see it daily — externalizing a goal measurably improves follow-through compared to just holding it in mind.",
+  ],
+  goalTopic: [
+    "Before switching topics, spend 2 minutes writing how what you just studied connects to your larger goal — it turns isolated facts into a plan.",
+    "Keep a running list of topics you've covered toward your goal — seeing the list grow is its own motivation, and it's a ready-made review checklist later.",
+    "When a topic feels disconnected from your goal, that's often a sign to zoom out — revisit why it matters before pushing further into the details.",
+  ],
   usualTime: [
     "Studying at the same time each day builds a habit loop — your brain starts to expect and prepare for it.",
     "Start today's session by testing yourself on yesterday's material before moving on — that quick retrieval pass is worth more than rereading it.",
@@ -689,7 +781,7 @@ WHERE end_time IS NOT NULL
   AND start_time >= NOW() - INTERVAL '14 days'
 ORDER BY start_time
     `);
-    const facts = buildInsightFacts(sessionsResult.rows)
+    const facts = await buildFactsWithGoal(sessionsResult.rows)
 
     // Same "which situation is the student in" check INSIGHT_PATTERNS uses,
     // minus weeklySummary (a stats recap, not a study technique) — falls

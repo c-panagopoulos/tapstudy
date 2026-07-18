@@ -10,7 +10,7 @@ import AnimatedDuration from "./AnimatedDuration"
 import EmptyState from "./EmptyState"
 import StatCard from "./StatCard"
 import Footer from "./Footer"
-import SettingsDialog from "./SettingsDialog"
+import SettingsSheet from "./SettingsSheet"
 import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
@@ -24,6 +24,9 @@ const Dashboard = () => {
   const [dailyStatsLoaded, setDailyStatsLoaded] = useState(false)
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(0)
   const [dailyMinimumMinutes, setDailyMinimumMinutes] = useState(0)
+  const [goalText, setGoalText] = useState("")
+  const [targetDate, setTargetDate] = useState("")
+  const [currentTopic, setCurrentTopic] = useState("")
   const [readOnly, setReadOnly] = useState(false)
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
@@ -78,6 +81,9 @@ const Dashboard = () => {
       const data = await res.json()
       setDailyGoalMinutes(data.dailyGoalMinutes)
       setDailyMinimumMinutes(data.dailyMinimumMinutes)
+      setGoalText(data.goalText || "")
+      setTargetDate(data.targetDate || "")
+      setCurrentTopic(data.currentTopic || "")
       setReadOnly(data.readOnly)
     }
     fetchSettings()
@@ -185,12 +191,22 @@ const Dashboard = () => {
               </span>
             ) : (
               <>
-                <SettingsDialog
+                <SettingsSheet
                   dailyGoalMinutes={dailyGoalMinutes}
                   dailyMinimumMinutes={dailyMinimumMinutes}
+                  goalText={goalText}
+                  targetDate={targetDate}
+                  currentTopic={currentTopic}
                   onSaved={(data) => {
                     setDailyGoalMinutes(data.dailyGoalMinutes)
                     setDailyMinimumMinutes(data.dailyMinimumMinutes)
+                    setGoalText(data.goalText || "")
+                    setTargetDate(data.targetDate || "")
+                    setCurrentTopic(data.currentTopic || "")
+                    // Goal/topic now feed the insight facts (unlike the
+                    // numeric fields, which never have) — refetch so a saved
+                    // goal shows up immediately instead of on next reload.
+                    setInsightsToken((k) => k + 1)
                   }}
                 />
                 <button
