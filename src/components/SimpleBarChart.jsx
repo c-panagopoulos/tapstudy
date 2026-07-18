@@ -39,36 +39,41 @@ const SimpleBarChart = ({ data: rawData, ...rest }) => {
   const tickInterval = Math.max(0, Math.ceil(data.length / 8) - 1)
 
   return (
-    // ...rest forwards things like aria-describedby onto Recharts' own
-    // wrapping div, so the chart's actual DOM node carries the a11y link
-    // instead of the whole card (which also has unrelated toggle buttons).
-    <ResponsiveContainer width="100%" height={220} {...rest}>
-      <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ts-border)" />
-        <XAxis
-          dataKey="day"
-          tickFormatter={formatDate}
-          interval={tickInterval}
-          stroke="var(--color-ts-border-strong)"
-          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
-        />
-        <YAxis
-          width={50}
-          stroke="var(--color-ts-border-strong)"
-          tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
-          label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: 'var(--color-ts-text-faint)' }}
-        />
-        <Tooltip
-          cursor={{ fill: 'rgba(232, 147, 95, 0.08)' }}
-          content={<ChartTooltip />}
-        />
-        <Bar dataKey="total_hours" name="Hours studied" fill="var(--color-ts-accent)" radius={[9, 9, 0, 0]}>
-          {data.map((entry, index) => (
-            <Cell key={entry.day} fillOpacity={index === data.length - 1 ? 1 : 0.85} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
+    // Recharts' ResponsiveContainer only accepts a fixed prop set (width,
+    // height, id, className, ...) and silently drops anything else — it
+    // does NOT forward arbitrary props like aria-describedby to its DOM
+    // node. Wrapping it in a plain div we fully control is the only
+    // reliable way to attach that (confirmed missing via DevTools
+    // Accessibility panel before this fix).
+    <div {...rest}>
+      <ResponsiveContainer width="100%" height={220}>
+        <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ts-border)" />
+          <XAxis
+            dataKey="day"
+            tickFormatter={formatDate}
+            interval={tickInterval}
+            stroke="var(--color-ts-border-strong)"
+            tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
+          />
+          <YAxis
+            width={50}
+            stroke="var(--color-ts-border-strong)"
+            tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
+            label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: 'var(--color-ts-text-faint)' }}
+          />
+          <Tooltip
+            cursor={{ fill: 'rgba(232, 147, 95, 0.08)' }}
+            content={<ChartTooltip />}
+          />
+          <Bar dataKey="total_hours" name="Hours studied" fill="var(--color-ts-accent)" radius={[9, 9, 0, 0]}>
+            {data.map((entry, index) => (
+              <Cell key={entry.day} fillOpacity={index === data.length - 1 ? 1 : 0.85} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   )
 }
 
