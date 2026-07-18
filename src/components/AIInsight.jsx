@@ -42,9 +42,10 @@ const AIInsight = ({ refreshToken }) => {
       whileHover={{ y: -4 }}
       className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col"
     >
-      <h2 className="shrink-0 text-base font-semibold text-ts-text-primary mb-1">
+      <h2 className="shrink-0 text-base font-semibold text-ts-text-primary">
         <span className="text-ts-accent">AI</span> Insights
       </h2>
+      <p className="shrink-0 text-xs text-ts-text-faint mb-1">Last 7 days</p>
       <div className="flex-1 flex flex-col">
         {status === "loading" ? (
           <div className="flex-1 flex items-center gap-3">

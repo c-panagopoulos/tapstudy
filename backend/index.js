@@ -418,6 +418,8 @@ const buildInsightFacts = (sessions) => {
   const weekTrendDelta = newerWeeksAvg - olderWeeksAvg
   const multiWeekTrendDirection =
     weekTrendDelta >= 15 ? "rising" : weekTrendDelta <= -15 ? "declining" : "steady"
+  const earlierWeeksConsistencyPct = Math.round(olderWeeksAvg)
+  const recentWeeksConsistencyPct = Math.round(newerWeeksAvg)
 
   // Plain JSON handed straight to the model — see the few-shot prompt below.
   // Every derived number (percentages, deltas, the "one more day" projection)
@@ -458,6 +460,8 @@ const buildInsightFacts = (sessions) => {
     weekendAvgDuration,
     weeksOfHistory,
     multiWeekTrendDirection,
+    earlierWeeksConsistencyPct,
+    recentWeeksConsistencyPct,
   }
 }
 
@@ -732,20 +736,30 @@ const INSIGHT_PATTERNS = [
   {
     key: "multiWeekTrend",
     category: "trend",
+    // A single trendDirection label read as too generic/low-value in
+    // practice ("showing positive growth" — no actual numbers) — the two
+    // period percentages give the model something concrete to anchor on,
+    // same "give it real numbers, pre-decide the direction" approach as
+    // decliningTrend, while trendDirection still prevents it from having to
+    // work out for itself whether earlier > recent means rising or falling.
     applies: (f) => f.weeksOfHistory >= 3,
-    factsFor: (f) => ({ trendDirection: f.multiWeekTrendDirection }),
+    factsFor: (f) => ({
+      trendDirection: f.multiWeekTrendDirection,
+      earlierConsistencyPct: f.earlierWeeksConsistencyPct,
+      recentConsistencyPct: f.recentWeeksConsistencyPct,
+    }),
     examples: [
       {
-        stats: { trendDirection: "rising" },
-        insight: "Your consistency has been rising over the last few weeks — keep that momentum going.",
+        stats: { trendDirection: "rising", earlierConsistencyPct: 36, recentConsistencyPct: 64 },
+        insight: "Your weekly consistency has risen from 36% to 64% over the past month — keep that momentum going.",
       },
       {
-        stats: { trendDirection: "declining" },
-        insight: "Your consistency has been declining over the last few weeks — worth a fresh push to turn it back around.",
+        stats: { trendDirection: "declining", earlierConsistencyPct: 71, recentConsistencyPct: 43 },
+        insight: "Your weekly consistency has dropped from 71% to 43% over the past month — worth a fresh push to turn it back around.",
       },
       {
-        stats: { trendDirection: "steady" },
-        insight: "Your consistency has held steady over the last few weeks — a solid, sustainable pace.",
+        stats: { trendDirection: "steady", earlierConsistencyPct: 57, recentConsistencyPct: 64 },
+        insight: "Your weekly consistency has held steady, around 57-64% over the past month — a solid, sustainable pace.",
       },
     ],
   },
