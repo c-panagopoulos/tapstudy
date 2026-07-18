@@ -12,6 +12,7 @@ import EmptyState from "./EmptyState"
 import StatCard from "./StatCard"
 import Footer from "./Footer"
 import SettingsSheet from "./SettingsSheet"
+import { FlipButton, FlipButtonFront, FlipButtonBack } from "./animate-ui/primitives/buttons/flip"
 import Toast from "./Toast"
 import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
@@ -214,12 +215,14 @@ const Dashboard = () => {
                     setToastMessage("Settings saved")
                   }}
                 />
-                <button
+                <FlipButton
+                  flipped={isLive}
                   onClick={toggleSession}
                   className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text hover:opacity-90 transition-opacity"
                 >
-                  {isLive ? "Stop session" : "+ New session"}
-                </button>
+                  <FlipButtonFront>+ New session</FlipButtonFront>
+                  <FlipButtonBack>Stop session</FlipButtonBack>
+                </FlipButton>
               </>
             )}
           </div>

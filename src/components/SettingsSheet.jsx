@@ -194,7 +194,12 @@ const SettingsSheet = ({
         <SheetFooter className="flex-row justify-end">
           <button
             onClick={() => setOpen(false)}
-            className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg border border-ts-border text-ts-text-secondary hover:text-ts-text-primary hover:border-ts-border-strong transition-colors"
+            // border-ts-border (used elsewhere for this same "quiet
+            // button" look) is nearly invisible here specifically — this
+            // button sits on the sheet's ts-surface background, and the
+            // two colors are too close in lightness to read as an outline;
+            // border-ts-border-strong is what actually shows up against it.
+            className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg border border-ts-border-strong text-ts-text-secondary hover:text-ts-text-primary transition-colors"
           >
             Cancel
           </button>

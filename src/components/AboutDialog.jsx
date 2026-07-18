@@ -36,9 +36,11 @@ const AboutDialog = () => {
         <DialogHeader>
           <DialogTitle>About tapstudy</DialogTitle>
           <DialogDescription>
-            A self-hosted study tracker triggered by an NFC tap. Weekly insights come from a
-            local LLM (Ollama) — every number is precomputed in code, the model only turns
-            them into a sentence.
+            A self-hosted study tracker triggered by an NFC tap, with an optional study goal.
+            AI-generated insights (a local LLM via Ollama) cover trends, consistency, and
+            progress toward your goal, chosen each time for variety — always built from
+            numbers precomputed in code, so the model only ever composes the sentence,
+            never the arithmetic.
           </DialogDescription>
         </DialogHeader>
 
