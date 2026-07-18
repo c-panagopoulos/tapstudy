@@ -45,11 +45,16 @@ const generalLimiter = rateLimit({
 
 // Stricter limit for the LLM-touching routes specifically — even a cache
 // hit still costs a DB round trip, and a cache miss triggers a real Ollama
-// generation. The frontend only ever fetches these on mount/refreshToken
-// change (not on the 5s poll), so a real visitor never comes close to this.
+// generation. Three separate components (AIInsight, DailyTip,
+// ChartDescription) each hit one of these routes on every mount and every
+// refreshToken bump, so a single page load is already 3 requests and a
+// handful of session stops/edits within a minute adds 3 more each — 15 was
+// tight enough that normal use tripped it (the whole insights box then
+// fails silently, see AIInsight.jsx's `status === "error"` guard). Sized
+// for several such bursts per minute while still capping sustained abuse.
 const llmLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 15,
+  limit: 60,
   keyGenerator: clientIp,
   standardHeaders: true,
   legacyHeaders: false,
