@@ -198,14 +198,20 @@ layer when actually renting a server for this:
 ## Running with Docker
 
 ```bash
-cp .env.example .env   # optional, defaults work out of the box
-docker compose up -d --build
-docker exec tapstudy-ollama ollama pull qwen2.5:1.5b   # first run only — or whatever OLLAMA_MODEL is set to
+git clone git@github.com:c-panagopoulos/TapStudy.git && cd TapStudy
+docker compose up -d
 ```
 
-The app is served on `http://<host>:8080` (override with `HOST_PORT` in
-`.env`). Database data persists in the `tapstudy_pgdata` named volume, and
-the pulled model in `ollama_data`, across restarts.
+That's it — no separate model pull step. On first run the container pulls
+whatever `OLLAMA_MODEL` is set to (`qwen2.5:1.5b` by default) over Ollama's
+own API automatically in the background, so the dashboard is usable
+immediately and the AI insights/tips just work once the pull finishes
+(typically under a minute for the default model).
+
+The app is served on `http://<host>:8080` (override with `HOST_PORT` — copy
+`.env.example` to `.env` first if you want to change any defaults).
+Database data persists in the `tapstudy_pgdata` named volume, and the
+pulled model in `ollama_data`, across restarts.
 
 To move the built image to another machine (e.g. a homelab server) without
 rebuilding there:

@@ -39,11 +39,27 @@ echo "[entrypoint] Starting nginx"
 nginx -g "daemon off;" &
 NGINX_PID=$!
 
-# Nudge Ollama to load the model into memory now, in the background, instead
-# of making the first real user wait for it. Retries because the ollama
-# container may still be starting when we get here. Uses node's built-in
+# Pulls the configured model over Ollama's HTTP API (no `docker exec`
+# needed — `docker compose up -d` alone is enough for a first run) and then
+# nudges it into memory, in the background, instead of making the first
+# real user wait for either. Retries because the ollama container may still
+# be starting when we get here; a slow/first-time pull itself isn't retried
+# mid-download, the request just blocks until Ollama finishes or errors,
+# since stream:false waits for the whole response. Uses node's built-in
 # fetch instead of curl so we don't need to install anything extra.
 (
+  for i in $(seq 1 30); do
+    node -e '
+fetch("http://ollama:11434/api/pull", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: process.env.OLLAMA_MODEL || "qwen2.5:1.5b", stream: false })
+}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))
+' && { echo "[entrypoint] Ollama model pull complete"; break; }
+    echo "[entrypoint] Ollama not ready yet, retrying pull..."
+    sleep 2
+  done
+
   for i in $(seq 1 30); do
     node -e '
 fetch("http://ollama:11434/api/generate", {
