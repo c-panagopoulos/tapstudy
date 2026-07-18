@@ -57,11 +57,20 @@ const Dashboard = () => {
   }, [])
 
   useEffect(() => {
+    // A failed poll (rate limited, brief network blip) should just be
+    // skipped, not wipe out already-loaded data — res.json() would throw on
+    // express-rate-limit's plain-text 429 body anyway, so check res.ok
+    // first rather than let that throw go uncaught.
     const fetchSessions = async () => {
-      const res = await fetch('/api/sessions')
-      const data = await res.json()
-      setSessions(data)
-      setSessionsLoaded(true)
+      try {
+        const res = await fetch('/api/sessions')
+        if (!res.ok) return
+        const data = await res.json()
+        setSessions(data)
+        setSessionsLoaded(true)
+      } catch {
+        // keep showing whatever was last successfully loaded
+      }
     }
     fetchSessions()
     const interval = setInterval(fetchSessions, 5000)
@@ -70,10 +79,15 @@ const Dashboard = () => {
 
   useEffect(() => {
     const fetchDaily = async () => {
-      const res = await fetch(`/api/stats/daily?days=${chartRangeDays}`)
-      const data = await res.json()
-      setDailyStats(data)
-      setDailyStatsLoaded(true)
+      try {
+        const res = await fetch(`/api/stats/daily?days=${chartRangeDays}`)
+        if (!res.ok) return
+        const data = await res.json()
+        setDailyStats(data)
+        setDailyStatsLoaded(true)
+      } catch {
+        // keep showing whatever was last successfully loaded
+      }
     }
     fetchDaily()
     const interval = setInterval(fetchDaily, 5000)
@@ -82,15 +96,20 @@ const Dashboard = () => {
 
   useEffect(() => {
     const fetchSettings = async () => {
-      const res = await fetch('/api/settings')
-      const data = await res.json()
-      setDailyGoalMinutes(data.dailyGoalMinutes)
-      setDailyMinimumMinutes(data.dailyMinimumMinutes)
-      setGoalText(data.goalText || "")
-      setTargetDate(data.targetDate || "")
-      setCurrentTopic(data.currentTopic || "")
-      setReadOnly(data.readOnly)
-      setTimezone(data.timezone || 'UTC')
+      try {
+        const res = await fetch('/api/settings')
+        if (!res.ok) return
+        const data = await res.json()
+        setDailyGoalMinutes(data.dailyGoalMinutes)
+        setDailyMinimumMinutes(data.dailyMinimumMinutes)
+        setGoalText(data.goalText || "")
+        setTargetDate(data.targetDate || "")
+        setCurrentTopic(data.currentTopic || "")
+        setReadOnly(data.readOnly)
+        setTimezone(data.timezone || 'UTC')
+      } catch {
+        // keep whatever defaults/last-loaded settings were already in state
+      }
     }
     fetchSettings()
   }, [])
@@ -112,30 +131,56 @@ const Dashboard = () => {
   // right away so the button label/live indicator/list update immediately
   // instead of waiting for the next 5s poll.
   const toggleSession = async () => {
-    await fetch('/api/scan', { method: 'POST' })
-    const [sessionsRes, dailyRes] = await Promise.all([
-      fetch('/api/sessions'),
-      fetch(`/api/stats/daily?days=${chartRangeDays}`)
-    ])
-    setSessions(await sessionsRes.json())
-    setDailyStats(await dailyRes.json())
+    try {
+      const scanRes = await fetch('/api/scan', { method: 'POST' })
+      // A failed scan means the toggle never actually happened server-side
+      // — say so, rather than leaving the button looking like it silently
+      // ignored the click (this is what abuse-testing the flip animation
+      // surfaced: rapid clicks blow through the rate limit, scan 429s, and
+      // with no feedback the button just looked stuck).
+      if (!scanRes.ok) {
+        setToastMessage(
+          scanRes.status === 429
+            ? "Too many requests — try again in a moment"
+            : "Couldn't update the session, try again"
+        )
+        return
+      }
+      const [sessionsRes, dailyRes] = await Promise.all([
+        fetch('/api/sessions'),
+        fetch(`/api/stats/daily?days=${chartRangeDays}`)
+      ])
+      // The scan itself went through even if these follow-up refetches get
+      // rate limited — leave sessions/dailyStats as they are and let the
+      // next 5s poll (fetchSessions/fetchDaily above) pick up the real
+      // state once the limit window clears, instead of crashing on a
+      // non-JSON 429 body.
+      if (sessionsRes.ok) setSessions(await sessionsRes.json())
+      if (dailyRes.ok) setDailyStats(await dailyRes.json())
+    } catch {
+      setToastMessage("Couldn't update the session, try again")
+    }
   }
 
   // Passed to SessionActions so an edit/delete refreshes the list and every
   // stat derived from it right away, same as toggleSession does above.
   const refreshAfterSessionEdit = async () => {
-    const [sessionsRes, dailyRes] = await Promise.all([
-      fetch('/api/sessions'),
-      fetch(`/api/stats/daily?days=${chartRangeDays}`)
-    ])
-    setSessions(await sessionsRes.json())
-    setDailyStats(await dailyRes.json())
-    // Editing/deleting a session can change the facts behind the AI
-    // insights (e.g. fixing that forgotten 9-hour session) — bump the token
-    // so AIInsight refetches. The backend's own cache still no-ops this
-    // into an instant response if the edit didn't actually change anything
-    // the LLM sees.
-    setInsightsToken((k) => k + 1)
+    try {
+      const [sessionsRes, dailyRes] = await Promise.all([
+        fetch('/api/sessions'),
+        fetch(`/api/stats/daily?days=${chartRangeDays}`)
+      ])
+      if (sessionsRes.ok) setSessions(await sessionsRes.json())
+      if (dailyRes.ok) setDailyStats(await dailyRes.json())
+      // Editing/deleting a session can change the facts behind the AI
+      // insights (e.g. fixing that forgotten 9-hour session) — bump the token
+      // so AIInsight refetches. The backend's own cache still no-ops this
+      // into an instant response if the edit didn't actually change anything
+      // the LLM sees.
+      setInsightsToken((k) => k + 1)
+    } catch {
+      // sessions/dailyStats just keep showing their last-known values
+    }
   }
 
   // Mirror the same "is a session running" signal that already drives the
@@ -324,7 +369,7 @@ const Dashboard = () => {
               </div>
               <p className="text-xs text-ts-text-faint mb-5">Last {chartRangeDays} days</p>
               <ChartDescription refreshToken={insightsToken} chartRangeDays={chartRangeDays} />
-              {dailyStatsLoaded && dailyStats.length === 0 ? (
+              {!dailyStatsLoaded ? null : dailyStats.length === 0 ? (
                 <EmptyState
                   title="No study time recorded yet"
                   message="Tap your NFC tag or press “+ New session” to start your first session."
@@ -344,20 +389,22 @@ const Dashboard = () => {
           >
             <div className="flex items-center justify-between mb-2 shrink-0">
               <h2 className="text-base font-semibold text-ts-text-primary">Sessions</h2>
-              <span className="text-xs text-ts-text-faint">
-                <NumberFlow value={sessions.length} suffix=" total" />
-                {todaySessionCount > 0 ? (
-                  <>
-                    {" · "}
-                    <span className="text-ts-accent font-medium">
-                      <NumberFlow value={todaySessionCount} suffix=" today" />
-                    </span>
-                  </>
-                ) : null}
-              </span>
+              {sessionsLoaded ? (
+                <span className="text-xs text-ts-text-faint">
+                  <NumberFlow value={sessions.length} suffix=" total" />
+                  {todaySessionCount > 0 ? (
+                    <>
+                      {" · "}
+                      <span className="text-ts-accent font-medium">
+                        <NumberFlow value={todaySessionCount} suffix=" today" />
+                      </span>
+                    </>
+                  ) : null}
+                </span>
+              ) : null}
             </div>
             <div className="flex-1 min-h-0">
-              {sessionsLoaded && sessions.length === 0 ? (
+              {!sessionsLoaded ? null : sessions.length === 0 ? (
                 <EmptyState
                   title="No sessions yet"
                   message="Tap your NFC tag or press “+ New session” to get started."

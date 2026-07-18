@@ -27,6 +27,7 @@ const SessionActions = ({ session, onChanged }) => {
   const [editOpen, setEditOpen] = useState(false)
   const [prevEditOpen, setPrevEditOpen] = useState(editOpen)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [prevDeleteOpen, setPrevDeleteOpen] = useState(deleteOpen)
   const [start, setStart] = useState(() => toLocalInputValue(session.start_time))
   const [end, setEnd] = useState(() => toLocalInputValue(session.end_time))
   const [error, setError] = useState(null)
@@ -41,6 +42,11 @@ const SessionActions = ({ session, onChanged }) => {
     }
   }
 
+  if (deleteOpen !== prevDeleteOpen) {
+    setPrevDeleteOpen(deleteOpen)
+    if (deleteOpen) setError(null)
+  }
+
   const handleSave = async () => {
     setBusy(true)
     setError(null)
@@ -53,8 +59,12 @@ const SessionActions = ({ session, onChanged }) => {
           end_time: new Date(end).toISOString(),
         }),
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || "save failed")
+      // Rate-limit (and other non-JSON) error responses don't have a JSON
+      // body — parsing one before checking res.ok would throw a raw
+      // SyntaxError and surface its cryptic text as the error message.
+      if (!res.ok) {
+        throw new Error(res.status === 429 ? "Too many requests — try again in a moment" : "save failed")
+      }
       setEditOpen(false)
       onChanged()
     } catch (err) {
@@ -66,10 +76,16 @@ const SessionActions = ({ session, onChanged }) => {
 
   const handleDelete = async () => {
     setBusy(true)
+    setError(null)
     try {
-      await fetch(`/api/sessions/${session.id}`, { method: "DELETE" })
+      const res = await fetch(`/api/sessions/${session.id}`, { method: "DELETE" })
+      if (!res.ok) {
+        throw new Error(res.status === 429 ? "Too many requests — try again in a moment" : "delete failed")
+      }
       setDeleteOpen(false)
       onChanged()
+    } catch (err) {
+      setError(err.message)
     } finally {
       setBusy(false)
     }
@@ -143,6 +159,7 @@ const SessionActions = ({ session, onChanged }) => {
             <DialogTitle>Delete this session?</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-ts-text-secondary text-center py-2">This can't be undone.</p>
+          {error ? <p className="text-sm text-red-400 text-center">{error}</p> : null}
           <DialogFooter className="sm:justify-center">
             <Button
               variant="outline"
