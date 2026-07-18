@@ -270,15 +270,22 @@ const buildInsightFacts = (sessions) => {
     return d
   }
   const currentWeekStart = daysAgo(6)   // today + 6 days back = a 7-day window
-  const previousWeekStart = daysAgo(13)
-  // Exclusive upper bound must equal currentWeekStart, not daysAgo(7) — the
-  // old value silently dropped daysAgo(7) from both windows (it's < the
-  // exclusive bound but also < currentWeekStart), undercounting the
-  // previous week by a day and inflating the week-over-week delta.
-  const previousWeekEnd = currentWeekStart
 
-  const currentWeek = { days: new Set(), durations: [], startHours: [] }
-  const previousWeek = { days: new Set() }
+  // 4 rolling 7-day buckets — bucket 0 is this week, bucket 3 is the oldest
+  // (22-28 days back). Which bucket a session falls into is just "how many
+  // full 7-day blocks back is it," which reproduces the old two-bucket
+  // current/previous-week split exactly at bucket 0/1 (verified against the
+  // same boundaries: previousWeekStart was daysAgo(13), previousWeekEnd was
+  // currentWeekStart — daysAgo(13) is 1.857 weeks back, floors to bucket 1;
+  // daysAgo(7) floors to exactly bucket 1 too, matching the old exclusive
+  // upper bound). Only bucket 0 needs durations/startHours — the others only
+  // ever feed a consistency (active-days) trend, not a time total.
+  const weekBuckets = [
+    { days: new Set(), durations: [], startHours: [] },
+    { days: new Set() },
+    { days: new Set() },
+    { days: new Set() },
+  ]
   const dailyTotals = new Map()
 
   for (const s of sessions) {
@@ -287,18 +294,20 @@ const buildInsightFacts = (sessions) => {
     const dayDate = new Date(`${dayKey}T00:00:00Z`)
     const durationMin = (new Date(s.end_time) - start) / 60000
 
-    if (dayDate >= currentWeekStart) {
-      currentWeek.days.add(dayKey)
-      currentWeek.durations.push(durationMin)
-      currentWeek.startHours.push(athensHourDecimal(start))
+    const bucketIndex = Math.floor((todayDate - dayDate) / (7 * 86400000))
+    if (bucketIndex === 0) {
+      weekBuckets[0].days.add(dayKey)
+      weekBuckets[0].durations.push(durationMin)
+      weekBuckets[0].startHours.push(athensHourDecimal(start))
       dailyTotals.set(dayKey, (dailyTotals.get(dayKey) || 0) + durationMin)
-    } else if (dayDate >= previousWeekStart && dayDate < previousWeekEnd) {
-      previousWeek.days.add(dayKey)
+    } else if (bucketIndex >= 1 && bucketIndex <= 3) {
+      weekBuckets[bucketIndex].days.add(dayKey)
     }
   }
 
+  const currentWeek = weekBuckets[0]
   const activeDays = currentWeek.days.size
-  const prevActiveDays = previousWeek.days.size
+  const prevActiveDays = weekBuckets[1].days.size
 
   // Consistency percentages should be "active days out of days the app was
   // actually in use," not always out of 7 — a brand-new tracker started
@@ -346,6 +355,56 @@ const buildInsightFacts = (sessions) => {
     }
   }
 
+  // "Shape of the week": which day peaked, whether the week trended up or
+  // down within itself, and how weekday vs weekend time compares. Walking
+  // daysAgo(0..windowDays-1) (not just dailyTotals' existing keys) so days
+  // with zero activity still count as 0 rather than being silently skipped.
+  const DOW_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+  const weekDayEntries = []
+  for (let n = 0; n < windowDays; n++) {
+    const d = daysAgo(n)
+    weekDayEntries.push({ total: dailyTotals.get(athensDayKey(d)) || 0, dow: d.getUTCDay() })
+  }
+  const peakEntry = weekDayEntries.reduce((best, e) => (e.total > best.total ? e : best), weekDayEntries[0])
+  const peakDay = peakEntry.total > 0 ? DOW_NAMES[peakEntry.dow] : null
+
+  // weekDayEntries[0] is today, walking backwards — reverse to chronological
+  // order before splitting into an older/newer half, so "trend" reads the
+  // way a person would (did the week start slow and build up, or the
+  // opposite), not backwards.
+  const chronoDays = [...weekDayEntries].reverse()
+  const halfLen = Math.floor(chronoDays.length / 2)
+  const olderHalf = chronoDays.slice(0, halfLen)
+  const newerHalf = chronoDays.slice(chronoDays.length - halfLen)
+  const halfAvg = (half) => (half.length ? half.reduce((a, e) => a + e.total, 0) / half.length : 0)
+  const olderHalfAvg = halfAvg(olderHalf)
+  const newerHalfAvg = halfAvg(newerHalf)
+  let trendDirection = "flat"
+  if (olderHalfAvg > 0 || newerHalfAvg > 0) {
+    const pctDiff = olderHalfAvg > 0 ? ((newerHalfAvg - olderHalfAvg) / olderHalfAvg) * 100 : 100
+    trendDirection = pctDiff >= 15 ? "rising" : pctDiff <= -15 ? "falling" : "flat"
+  }
+
+  const isWeekend = (dow) => dow === 0 || dow === 6
+  const avgByDayType = (weekend) => {
+    const totals = chronoDays.filter((e) => isWeekend(e.dow) === weekend).map((e) => e.total)
+    return totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0
+  }
+  const weekdayAvgDuration = formatMinutesForProse(avgByDayType(false))
+  const weekendAvgDuration = formatMinutesForProse(avgByDayType(true))
+
+  // Multi-week trend: same active-days-per-week metric weekOverWeek already
+  // uses (not total minutes), just extended from 2 weeks to 4. Requires real
+  // history in the two oldest buckets before claiming a "trend" at all —
+  // gated via weeksOfHistory in the pattern's applies(), not here.
+  const weeksOfHistory = weekBuckets.filter((b) => b.days.size > 0).length
+  const weekConsistencyPct = weekBuckets.map((b) => Math.round((b.days.size / 7) * 100))
+  const olderWeeksAvg = (weekConsistencyPct[2] + weekConsistencyPct[3]) / 2
+  const newerWeeksAvg = (weekConsistencyPct[0] + weekConsistencyPct[1]) / 2
+  const weekTrendDelta = newerWeeksAvg - olderWeeksAvg
+  const multiWeekTrendDirection =
+    weekTrendDelta >= 15 ? "rising" : weekTrendDelta <= -15 ? "declining" : "steady"
+
   // Plain JSON handed straight to the model — see the few-shot prompt below.
   // Every derived number (percentages, deltas, the "one more day" projection)
   // is pre-computed here, never left for the model to add/subtract itself —
@@ -379,21 +438,53 @@ const buildInsightFacts = (sessions) => {
     longSessionCount: longHours.length,
     productiveWindowStart,
     productiveWindowEnd,
+    peakDay,
+    trendDirection,
+    weekdayAvgDuration,
+    weekendAvgDuration,
+    weeksOfHistory,
+    multiWeekTrendDirection,
   }
 }
 
 // Goal fields live in the settings table, not in sessions — buildInsightFacts
 // stays session-only, this merges the two for callers that need both
 // (/api/insights and /api/tips/daily, which share the same pattern matching).
-// target_date isn't consumed by any pattern yet, so it's left out.
 const buildFactsWithGoal = async (sessions) => {
   const settingsResult = await pool.query(
-    "SELECT goal_text, current_topic FROM settings WHERE id = 1"
+    "SELECT goal_text, current_topic, target_date::text FROM settings WHERE id = 1"
   )
+  const facts = buildInsightFacts(sessions)
+  const targetDate = settingsResult.rows[0]?.target_date ?? null
+
+  // Projection is only meaningful for a real, still-upcoming date — a past
+  // or missing target_date just leaves these null, which forecastProjection's
+  // applies() checks for. avgMinutesPerDay reuses the already-computed
+  // weekly total/window rather than re-deriving an average from scratch.
+  let daysRemaining = null
+  let projectedTotalDuration = null
+  let targetDateFormatted = null
+  if (targetDate) {
+    const today = new Date(`${athensDayKey(new Date())}T00:00:00Z`)
+    const target = new Date(`${targetDate}T00:00:00Z`)
+    const diffDays = Math.round((target - today) / 86400000)
+    if (diffDays > 0) {
+      daysRemaining = diffDays
+      const avgMinutesPerDay = facts.weeklyTotalMinutes / facts.windowDays
+      projectedTotalDuration = formatMinutesForProse(avgMinutesPerDay * diffDays)
+      targetDateFormatted = target.toLocaleDateString("en-US", {
+        month: "short", day: "numeric", timeZone: "UTC",
+      })
+    }
+  }
+
   return {
-    ...buildInsightFacts(sessions),
+    ...facts,
     goalText: settingsResult.rows[0]?.goal_text ?? null,
     currentTopic: settingsResult.rows[0]?.current_topic ?? null,
+    daysRemaining,
+    projectedTotalDuration,
+    targetDateFormatted,
   }
 }
 
@@ -570,6 +661,61 @@ const INSIGHT_PATTERNS = [
     ],
   },
   {
+    key: "weeklyShape",
+    applies: (f) => f.activeDays >= 3 && f.peakDay !== null,
+    factsFor: (f) => ({
+      peakDay: f.peakDay, trendDirection: f.trendDirection,
+      weekdayAvgDuration: f.weekdayAvgDuration, weekendAvgDuration: f.weekendAvgDuration,
+    }),
+    examples: [
+      {
+        stats: { peakDay: "Wednesday", trendDirection: "rising", weekdayAvgDuration: "45m", weekendAvgDuration: "1h 20m" },
+        insight: "Your week peaked on Wednesday and has been rising since — weekends (1h 20m avg) are outpacing weekdays (45m avg) this week.",
+      },
+      {
+        stats: { peakDay: "Monday", trendDirection: "falling", weekdayAvgDuration: "1h 10m", weekendAvgDuration: "20m" },
+        insight: "Monday was your peak, but the week's been falling off since — weekdays (1h 10m avg) are carrying you far more than weekends (20m avg).",
+      },
+    ],
+  },
+  {
+    key: "forecastProjection",
+    applies: (f) => !!f.goalText && f.daysRemaining !== null && f.daysRemaining > 0,
+    factsFor: (f) => ({
+      goalText: f.goalText, daysRemaining: f.daysRemaining,
+      projectedTotalDuration: f.projectedTotalDuration, targetDateFormatted: f.targetDateFormatted,
+    }),
+    examples: [
+      {
+        stats: { goalText: "Pass the AWS certification exam", daysRemaining: 45, projectedTotalDuration: "22h 30m", targetDateFormatted: "Sep 1" },
+        insight: "At your current pace, you're on track for about 22h 30m more study before Sep 1 toward \"Pass the AWS certification exam\".",
+      },
+      {
+        stats: { goalText: "Finish the React course", daysRemaining: 10, projectedTotalDuration: "1h 40m", targetDateFormatted: "Jul 28" },
+        insight: "At this pace you'd only fit in about 1h 40m more before Jul 28 toward \"Finish the React course\" — worth picking up the frequency.",
+      },
+    ],
+  },
+  {
+    key: "multiWeekTrend",
+    applies: (f) => f.weeksOfHistory >= 3,
+    factsFor: (f) => ({ trendDirection: f.multiWeekTrendDirection }),
+    examples: [
+      {
+        stats: { trendDirection: "rising" },
+        insight: "Your consistency has been rising over the last few weeks — keep that momentum going.",
+      },
+      {
+        stats: { trendDirection: "declining" },
+        insight: "Your consistency has been declining over the last few weeks — worth a fresh push to turn it back around.",
+      },
+      {
+        stats: { trendDirection: "steady" },
+        insight: "Your consistency has held steady over the last few weeks — a solid, sustainable pace.",
+      },
+    ],
+  },
+  {
     key: "weeklySummary",
     applies: (f) => f.sessionCount > 0, // guaranteed filler, but noDataYet covers the zero case better
     factsFor: (f) => ({ activeDays: f.activeDays, weeklyTotalDuration: f.weeklyTotalDuration }),
@@ -633,7 +779,7 @@ SELECT start_time, end_time
 FROM sessions
 WHERE end_time IS NOT NULL
   AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
-  AND start_time >= NOW() - INTERVAL '14 days'
+  AND start_time >= NOW() - INTERVAL '28 days'
 ORDER BY start_time
     `);
     const facts = await buildFactsWithGoal(sessionsResult.rows)
@@ -733,6 +879,21 @@ const DAILY_TIPS = {
     "Keep a running list of topics you've covered toward your goal — seeing the list grow is its own motivation, and it's a ready-made review checklist later.",
     "When a topic feels disconnected from your goal, that's often a sign to zoom out — revisit why it matters before pushing further into the details.",
   ],
+  weeklyShape: [
+    "Notice which day you consistently do your best work — that's a strong candidate for scheduling your hardest material every week, not just this one.",
+    "A weekday/weekend imbalance isn't a problem to fix by itself — it only matters if the lighter days are so light they break your streak.",
+    "If your week trails off toward the end, try front-loading a slightly harder session early — momentum from a strong start tends to carry through.",
+  ],
+  forecastProjection: [
+    "A projection based on your current pace is a floor, not a ceiling — small increases in frequency compound a lot over several weeks.",
+    "Working backward from a deadline: split the remaining time into weekly checkpoints so a slow week is caught early, not the night before.",
+    "If the projection looks tight, the highest-leverage change is usually consistency (studying most days) rather than longer individual sessions.",
+  ],
+  multiWeekTrend: [
+    "A multi-week decline is easier to catch — and reverse — early than a single bad week is to judge in isolation. Zoom out regularly.",
+    "If you're on a multi-week upswing, resist the urge to suddenly add much more — the trend itself, sustained, is the win worth protecting.",
+    "Reviewing your last few weeks periodically (not just today) helps you tell a real pattern apart from normal day-to-day noise.",
+  ],
   usualTime: [
     "Studying at the same time each day builds a habit loop — your brain starts to expect and prepare for it.",
     "Start today's session by testing yourself on yesterday's material before moving on — that quick retrieval pass is worth more than rereading it.",
@@ -778,7 +939,7 @@ SELECT start_time, end_time
 FROM sessions
 WHERE end_time IS NOT NULL
   AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
-  AND start_time >= NOW() - INTERVAL '14 days'
+  AND start_time >= NOW() - INTERVAL '28 days'
 ORDER BY start_time
     `);
     const facts = await buildFactsWithGoal(sessionsResult.rows)
