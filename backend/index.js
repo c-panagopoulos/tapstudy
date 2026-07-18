@@ -565,6 +565,14 @@ const INSIGHT_PATTERNS = [
         stats: { goalText: "Get comfortable with React hooks", consistencyPct: 29 },
         insight: "Only 29% of days this week included time toward \"Get comfortable with React hooks\" — even a short session tomorrow helps keep it moving.",
       },
+      {
+        // A third, mid-range example — with only a high and a low example,
+        // the model sometimes reverted to reading consistencyPct as "percent
+        // of the way to the goal" instead of "percent of days" for values in
+        // between (e.g. reported 71% as goal completion, not day coverage).
+        stats: { goalText: "Finish the React course", consistencyPct: 71 },
+        insight: "You studied on 71% of days this week while working toward \"Finish the React course\" — a strong, sustainable pace.",
+      },
     ],
   },
   {
