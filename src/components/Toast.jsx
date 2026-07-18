@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { CheckCircle2 } from "lucide-react"
 
@@ -6,11 +6,20 @@ import { CheckCircle2 } from "lucide-react"
 // and just needs to clear it via onDismiss when the timer fires — no need
 // to track visibility separately.
 const Toast = ({ message, onDismiss }) => {
+  // Dashboard passes a new inline onDismiss on every render (it re-renders
+  // every ~5s from its own polling), so depending on it directly would
+  // restart this timer before it ever fires. Reading the latest callback
+  // through a ref lets the effect depend on `message` alone.
+  const onDismissRef = useRef(onDismiss)
+  useEffect(() => {
+    onDismissRef.current = onDismiss
+  })
+
   useEffect(() => {
     if (!message) return
-    const timer = setTimeout(onDismiss, 3000)
+    const timer = setTimeout(() => onDismissRef.current(), 3000)
     return () => clearTimeout(timer)
-  }, [message, onDismiss])
+  }, [message])
 
   return (
     <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
