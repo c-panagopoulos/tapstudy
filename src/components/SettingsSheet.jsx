@@ -122,7 +122,10 @@ const SettingsSheet = ({
           <SheetDescription>Set your daily study targets and goal.</SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-5 px-4">
+        <div
+          className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-5 px-4 [&::-webkit-scrollbar]:w-[8px] [&::-webkit-scrollbar-track]:bg-ts-surface [&::-webkit-scrollbar-thumb]:bg-ts-border-strong [&::-webkit-scrollbar-thumb]:rounded-[4px]"
+          style={{ scrollbarWidth: 'thin', scrollbarColor: 'var(--color-ts-border-strong) var(--color-ts-surface)' }}
+        >
           <div className="flex flex-col gap-3">
             <span className="text-xs font-medium text-ts-text-muted uppercase tracking-wide">
               Daily targets

@@ -115,5 +115,17 @@
   }
   html {
     @apply font-sans;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-ts-border-strong) var(--color-ts-bg);
+  }
+  html::-webkit-scrollbar {
+    width: 8px;
+  }
+  html::-webkit-scrollbar-track {
+    background: var(--color-ts-bg);
+  }
+  html::-webkit-scrollbar-thumb {
+    background: var(--color-ts-border-strong);
+    border-radius: 4px;
   }
 }
