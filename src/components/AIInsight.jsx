@@ -21,7 +21,13 @@ const AIInsight = ({ refreshToken }) => {
   useEffect(() => {
     let cancelled = false
     const fetchInsights = async () => {
-      setStatus("loading")
+      // Only show the "thinking" skeleton before the very first successful
+      // load. A refetch (after a session stops) almost always hits the
+      // backend's cache and resolves in milliseconds — flashing to the
+      // loading skeleton and back for that brief a window read as a
+      // jarring flicker instead. Keep the previous insights on screen
+      // until the new ones (or an error/rate-limit state) are ready.
+      setStatus((prev) => (prev === "ready" ? prev : "loading"))
       try {
         const res = await fetch('/api/insights')
         // A 429 here is us throttling our own frontend (three components
