@@ -22,7 +22,7 @@ const Footer = () => (
     <FadeDivider />
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
       <p className="text-[11px] text-ts-text-faint text-center sm:text-left">
-        Runs entirely on your own hardware — <span className="text-ts-accent">local AI via Ollama, nothing sent to the cloud</span>. Built with React, Express &amp; PostgreSQL.
+        Runs entirely on your own hardware - <span className="text-ts-accent">local AI via Ollama, nothing sent to the cloud</span>. Built with React, Express &amp; PostgreSQL.
       </p>
       <div className="flex items-center gap-4">
         <AboutDialog />

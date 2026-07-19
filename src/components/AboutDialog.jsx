@@ -38,7 +38,7 @@ const AboutDialog = () => {
           <DialogDescription>
             A self-hosted study tracker triggered by an NFC tap, with an optional study goal.
             AI-generated insights (a local LLM via Ollama) cover trends, consistency, and
-            progress toward your goal, chosen each time for variety — always built from
+            progress toward your goal, chosen each time for variety - always built from
             numbers precomputed in code, so the model only ever composes the sentence,
             never the arithmetic.
           </DialogDescription>
