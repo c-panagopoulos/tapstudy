@@ -69,12 +69,6 @@ const AIInsight = ({ refreshToken }) => {
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -4 }}
-      // Mount-triggered entrance played invisibly on mobile, where this
-      // card is stacked below the fold until scrolled to — see Dashboard.jsx
-      // for the same fix on its own cards.
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.2 }}
       className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col"
     >
       <h2 className="shrink-0 text-base font-semibold text-ts-text-primary">
