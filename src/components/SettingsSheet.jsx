@@ -137,7 +137,11 @@ const SettingsSheet = ({
       </SheetTrigger>
       <SheetContent
         onKeyDown={handleContentKeyDown}
-        className="bg-ts-surface border-ts-border w-[380px] sm:max-w-md"
+        // Fixed 380px overflowed off the left edge on anything narrower
+        // than that (e.g. a folded Galaxy Z Fold at 344px) since the sheet
+        // is fixed to the right edge — width now tracks the viewport with
+        // a small margin below the sm breakpoint, fixed 380px above it.
+        className="bg-ts-surface border-ts-border w-[calc(100%-2rem)] sm:w-[380px]"
       >
         <SheetHeader>
           <SheetTitle>Settings</SheetTitle>

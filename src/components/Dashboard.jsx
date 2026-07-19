@@ -299,7 +299,17 @@ const Dashboard = () => {
           </motion.div>
 
           <motion.div variants={stagger(0.12)} ref={leftColRef} className="space-y-6">
-            <motion.div variants={stagger(0.07)} className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            {/* auto-fit instead of fixed md:/lg: column counts — those left
+                an awkward gap between breakpoints (foldables, tablets like
+                ~820-850px) where 3 columns stretched each of these 5 small
+                cards way wider than their content needs. auto-fit sizes
+                columns off actual available width at any viewport, and
+                since there are only ever 5 items, it can never produce more
+                than 5 columns regardless of screen size. */}
+            <motion.div
+              variants={stagger(0.07)}
+              className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3"
+            >
               <motion.div variants={fadeLeft}>
                 <GoalProgressRing
                   current={todayMinutes}
