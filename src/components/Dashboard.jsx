@@ -422,9 +422,7 @@ const Dashboard = () => {
                       style={{ borderBottomWidth: isLast ? 0 : '0.5px' }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${active ? 'bg-ts-success' : 'bg-ts-text-faint'}`}
-                        />
+                        <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-ts-text-faint" />
                         <div className="min-w-0">
                           <p className="text-sm text-ts-text-primary truncate">
                             {formatSessionTime(session.start_time, timezone)}
@@ -437,11 +435,21 @@ const Dashboard = () => {
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="text-right">
                           {active ? (
-                            <span
-                              className="text-[11px] font-semibold animate-pulse"
-                              style={{ color: 'var(--color-ts-success)' }}
-                            >
-                              Live
+                            // Same idea as the logo's own running animation
+                            // (TapRippleLogo), but that one sits on the far
+                            // side of the screen and is easy to miss — this
+                            // puts a matching ripple right where the eye
+                            // already is while scanning the session list.
+                            <span className="relative inline-flex h-2.5 w-2.5">
+                              <span className="sr-only">Live</span>
+                              <span
+                                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                                style={{ backgroundColor: 'var(--color-ts-success)' }}
+                              />
+                              <span
+                                className="relative inline-flex h-2.5 w-2.5 rounded-full"
+                                style={{ backgroundColor: 'var(--color-ts-success)' }}
+                              />
                             </span>
                           ) : (
                             <>

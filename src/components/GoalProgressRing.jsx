@@ -27,15 +27,15 @@ const GoalProgressRing = ({ current, goal, metMinimum }) => {
         <IconTargetArrow style={{ color: ringColor }} size={14} />
       </div>
       <div className="flex-1 flex flex-col items-center justify-center text-center">
-        <div className="relative shrink-0" style={{ width: 76, height: 76 }}>
+        <div className="relative shrink-0" style={{ width: 88, height: 88 }}>
           <RadialBarChart
-            width={76}
-            height={76}
+            width={88}
+            height={88}
             cx="50%"
             cy="50%"
             innerRadius="70%"
             outerRadius="100%"
-            barSize={9}
+            barSize={10}
             data={data}
             startAngle={90}
             endAngle={-270}
@@ -44,7 +44,7 @@ const GoalProgressRing = ({ current, goal, metMinimum }) => {
             <RadialBar dataKey="value" background={{ fill: 'var(--color-ts-border-strong)' }} cornerRadius={9} />
           </RadialBarChart>
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-sm font-medium text-ts-text-primary">
+            <span className="text-base font-medium text-ts-text-primary">
               <NumberFlow value={Math.round(pct)} suffix="%" />
             </span>
           </div>
