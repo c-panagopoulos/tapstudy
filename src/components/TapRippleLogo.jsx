@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 /**
  * TapRippleLogo
@@ -22,26 +22,24 @@ export default function TapRippleLogo({
   accent = "#e8935f",
   onCollapseEnd,
 }) {
-  const [internalStatus, setInternalStatus] = useState(status);
-
+  // No local mirror of `status` needed — the one caller that uses
+  // "collapsing" (Dashboard.jsx) already flips its own state back via
+  // onCollapseEnd once the ripple finishes, which flows straight back down
+  // as a new `status` prop. This effect's only job is firing that callback
+  // after the animation's actual duration.
   useEffect(() => {
-    setInternalStatus(status);
-    if (status === "collapsing") {
-      const t = setTimeout(() => {
-        setInternalStatus("idle");
-        onCollapseEnd?.();
-      }, 700);
-      return () => clearTimeout(t);
-    }
+    if (status !== "collapsing") return;
+    const t = setTimeout(() => onCollapseEnd?.(), 700);
+    return () => clearTimeout(t);
   }, [status, onCollapseEnd]);
 
   return (
     <div
-      className={`tap-ripple tap-ripple--${internalStatus}`}
+      className={`tap-ripple tap-ripple--${status}`}
       style={{ width: size, height: size, "--accent": accent }}
       role="img"
       aria-label={
-        internalStatus === "live"
+        status === "live"
           ? "Study session in progress"
           : "TapStudy"
       }
