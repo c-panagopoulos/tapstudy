@@ -1,6 +1,5 @@
 import express from "express";
 import dotenv from "dotenv";
-import cors from "cors";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import pool from "./db.js";
 
@@ -61,7 +60,12 @@ const llmLimiter = rateLimit({
 })
 
 app.use('/api/', generalLimiter)
-app.use(cors());
+// No cors() here on purpose — nginx (Docker) and Vite's dev-server proxy
+// (vite.config.js) both put the frontend and this API behind the exact
+// same origin in every setup this app runs under, so the app itself never
+// makes a cross-origin request. A wide-open cors() didn't help that (same-
+// origin requests work with or without it) — it only ever helped some
+// *other* site's JS read this API cross-origin, which is worth closing off.
 app.use(express.json());
 
 // Lets the same image run as a public, look-but-don't-touch demo (e.g. a
