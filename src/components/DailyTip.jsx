@@ -2,12 +2,20 @@ import { useEffect, useState } from "react"
 import { motion } from "motion/react"
 import { IconBulb } from "./icons"
 import { fadeUp } from "../lib/animations"
+import { useIsMobileLayout } from "../lib/useIsMobileLayout"
 
 // Fetched on mount and again whenever `refreshToken` changes (Dashboard
 // bumps it when a session finishes). Unlike AIInsight, this never calls the
 // LLM — the backend picks a curated tip deterministically (same tip all
 // day) — so there's no loading delay worth showing.
 const DailyTip = ({ refreshToken }) => {
+  // Scroll-triggered entrance only below xl (see Dashboard.jsx, same
+  // reasoning and threshold) — desktop keeps the original mount animation.
+  const isMobileLayout = useIsMobileLayout()
+  const scrollRevealProps = isMobileLayout
+    ? { initial: "hidden", whileInView: "visible", viewport: { once: true, amount: 0.2 } }
+    : {}
+
   const [tip, setTip] = useState(null)
   const [rateLimited, setRateLimited] = useState(false)
 
@@ -40,12 +48,7 @@ const DailyTip = ({ refreshToken }) => {
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -4 }}
-      // Mount-triggered entrance played invisibly on mobile, where this
-      // card is stacked below the fold until scrolled to — see Dashboard.jsx
-      // for the same fix on its own cards.
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.2 }}
+      {...scrollRevealProps}
       className="flex items-center gap-3 bg-ts-surface border border-ts-border rounded-2xl px-5 py-4"
     >
       <IconBulb className="text-ts-accent shrink-0" size={16} />

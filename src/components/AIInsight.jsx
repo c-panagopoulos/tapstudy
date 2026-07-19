@@ -5,6 +5,7 @@ import "ldrs/react/Orbit.css"
 import { IconSparkle } from "./icons"
 import { fadeUp } from "../lib/animations"
 import FadeDivider from "./FadeDivider"
+import { useIsMobileLayout } from "../lib/useIsMobileLayout"
 
 // These patterns describe more than "the last 7 days" (a month-long trend,
 // a future deadline) — showing the "Last 7 days" subtitle alongside one of
@@ -17,6 +18,13 @@ const BROADER_SCOPE_PATTERN_KEYS = ["multiWeekTrend", "forecastProjection"]
 // a local LLM and we don't want to fire a generation on every 5s stats
 // refresh like the rest of the dashboard does.
 const AIInsight = ({ refreshToken }) => {
+  // Scroll-triggered entrance only below xl (see Dashboard.jsx, same
+  // reasoning and threshold) — desktop keeps the original mount animation.
+  const isMobileLayout = useIsMobileLayout()
+  const scrollRevealProps = isMobileLayout
+    ? { initial: "hidden", whileInView: "visible", viewport: { once: true, amount: 0.2 } }
+    : {}
+
   const [insights, setInsights] = useState([])
   const [patternKeys, setPatternKeys] = useState([])
   const [status, setStatus] = useState("loading")
@@ -69,12 +77,7 @@ const AIInsight = ({ refreshToken }) => {
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -4 }}
-      // Mount-triggered entrance played invisibly on mobile, where this
-      // card is stacked below the fold until scrolled to — see Dashboard.jsx
-      // for the same fix on its own cards.
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: 0.2 }}
+      {...scrollRevealProps}
       className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col"
     >
       <h2 className="shrink-0 text-base font-semibold text-ts-text-primary">
