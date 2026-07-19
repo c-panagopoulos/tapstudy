@@ -133,16 +133,22 @@ const SessionActions = ({ session, onChanged }) => {
             {error ? <p className="text-sm text-red-400">{error}</p> : null}
           </div>
 
-          <DialogFooter className="sm:justify-center">
+          {/* DialogFooter defaults to flex-col-reverse below sm — full-
+              width stacked buttons on any phone, since a button's own
+              width is just its content otherwise. flex-row forces side by
+              side at every size, and flex-1 on each button splits the
+              footer evenly so they're the same width as each other
+              instead of "Cancel" being narrower than "Save changes". */}
+          <DialogFooter className="flex-row justify-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setEditOpen(false)}
-              className="bg-transparent border-ts-border-strong"
+              className="flex-1 bg-transparent border-ts-border-strong"
             >
               Cancel
             </Button>
-            <Button size="sm" onClick={handleSave} disabled={busy}>
+            <Button size="sm" onClick={handleSave} disabled={busy} className="flex-1">
               {busy ? "Saving…" : "Save changes"}
             </Button>
           </DialogFooter>
@@ -164,16 +170,16 @@ const SessionActions = ({ session, onChanged }) => {
           </DialogHeader>
           <p className="text-sm text-ts-text-secondary text-center py-2">This can't be undone.</p>
           {error ? <p className="text-sm text-red-400 text-center">{error}</p> : null}
-          <DialogFooter className="sm:justify-center">
+          <DialogFooter className="flex-row justify-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setDeleteOpen(false)}
-              className="bg-transparent border-ts-border-strong"
+              className="flex-1 bg-transparent border-ts-border-strong"
             >
               Cancel
             </Button>
-            <Button variant="destructive" size="sm" onClick={handleDelete} disabled={busy}>
+            <Button variant="destructive" size="sm" onClick={handleDelete} disabled={busy} className="flex-1">
               {busy ? "Deleting…" : "Delete"}
             </Button>
           </DialogFooter>
