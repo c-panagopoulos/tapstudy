@@ -197,6 +197,11 @@ const SettingsSheet = ({
               <span className="text-sm text-ts-text-secondary">Target date (optional)</span>
               <input
                 type="date"
+                // Native date inputs format themselves per the element's
+                // lang, not the app's — the document is lang="en" (plain
+                // en resolves to US-style m/d/y), which read as confusing.
+                // en-GB gets d/m/y without changing the page's actual lang.
+                lang="en-GB"
                 min={todayDateValue()}
                 value={targetDateInput}
                 onChange={(e) => {

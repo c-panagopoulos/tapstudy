@@ -112,6 +112,9 @@ const SessionActions = ({ session, onChanged }) => {
               <span className="text-sm text-ts-text-secondary">Start time</span>
               <input
                 type="datetime-local"
+                // en (no region) reads as US-style m/d/y in Chrome's native
+                // picker — en-GB gets d/m/y without changing the page lang.
+                lang="en-GB"
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
                 className="bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
@@ -121,6 +124,7 @@ const SessionActions = ({ session, onChanged }) => {
               <span className="text-sm text-ts-text-secondary">End time</span>
               <input
                 type="datetime-local"
+                lang="en-GB"
                 value={end}
                 onChange={(e) => setEnd(e.target.value)}
                 className="bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
