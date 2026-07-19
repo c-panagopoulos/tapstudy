@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion, useInView } from 'motion/react'
+import FadeDivider from './FadeDivider'
 
 const AnimatedItem = ({ children, delay = 0, index, onMouseEnter, onClick }) => {
   const ref = useRef(null)
@@ -28,7 +29,8 @@ const AnimatedList = ({
   className = '',
   itemClassName = '',
   displayScrollbar = true,
-  initialSelectedIndex = -1
+  initialSelectedIndex = -1,
+  divider = false
 }) => {
   const listRef = useRef(null)
   const [selectedIndex, setSelectedIndex] = useState(initialSelectedIndex)
@@ -123,21 +125,28 @@ const AnimatedList = ({
         style={!displayScrollbar ? { scrollbarWidth: 'none' } : undefined}
       >
         {items.map((item, index) => (
-          <AnimatedItem
-            key={index}
-            delay={0.06}
-            index={index}
-            onMouseEnter={() => handleItemMouseEnter(index)}
-            onClick={() => handleItemClick(item, index)}
-          >
-            <div
-              className={`rounded-xl px-3 py-1 transition-colors ${
-                selectedIndex === index ? 'bg-ts-border-strong/40' : ''
-              } ${itemClassName}`}
+          // Divider is a sibling of AnimatedItem, not nested inside its own
+          // highlight box below — putting it inside meant hovering an item
+          // painted the hover background right over the divider above it,
+          // making the two visually merge instead of the divider reading
+          // as a neutral separator between rows.
+          <div key={index}>
+            {divider && index > 0 ? <FadeDivider strong className="mb-1" /> : null}
+            <AnimatedItem
+              delay={0.06}
+              index={index}
+              onMouseEnter={() => handleItemMouseEnter(index)}
+              onClick={() => handleItemClick(item, index)}
             >
-              {item}
-            </div>
-          </AnimatedItem>
+              <div
+                className={`rounded-xl px-3 py-1 transition-colors ${
+                  selectedIndex === index ? 'bg-ts-border-strong/40' : ''
+                } ${itemClassName}`}
+              >
+                {item}
+              </div>
+            </AnimatedItem>
+          </div>
         ))}
       </div>
       {showGradients && (
