@@ -82,9 +82,13 @@ const AIInsight = ({ refreshToken }) => {
             </p>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col divide-y divide-ts-border pt-2 xl:justify-center">
+          <div className="flex-1 flex flex-col divide-y divide-ts-border xl:justify-center">
             {insights.map((text, i) => (
-              <div key={i} className="flex items-center gap-3 pb-3">
+              // py- (not pb-) so each row gets breathing room on both sides
+              // of the divider, not just below it — with only pb-3 before,
+              // rows sat flush against the divider above them, reading as
+              // cramped even with the extra vertical room this card has.
+              <div key={i} className="flex items-center gap-3 py-3">
                 <IconSparkle className="text-ts-accent shrink-0" size={16} />
                 <p className="text-sm text-ts-text-secondary">{text}</p>
               </div>
