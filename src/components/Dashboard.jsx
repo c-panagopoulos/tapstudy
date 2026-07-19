@@ -235,31 +235,37 @@ const Dashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {/* Settings is always visible, even read-only - a visitor can
+                see what the daily goal / study goal actually are (the
+                AI insights already reference them) instead of the whole
+                panel just being unexplained. Only the start/stop toggle
+                (a real mutation with no meaningful "view-only" version)
+                gets replaced by the read-only badge below. */}
+            <SettingsSheet
+              readOnly={readOnly}
+              dailyGoalMinutes={dailyGoalMinutes}
+              dailyMinimumMinutes={dailyMinimumMinutes}
+              goalText={goalText}
+              targetDate={targetDate}
+              currentTopic={currentTopic}
+              onSaved={(data) => {
+                setDailyGoalMinutes(data.dailyGoalMinutes)
+                setDailyMinimumMinutes(data.dailyMinimumMinutes)
+                setGoalText(data.goalText || "")
+                setTargetDate(data.targetDate || "")
+                setCurrentTopic(data.currentTopic || "")
+                // Goal/topic now feed the insight facts (unlike the
+                // numeric fields, which never have) — refetch so a saved
+                // goal shows up immediately instead of on next reload.
+                setInsightsToken((k) => k + 1)
+                setToastMessage("Settings saved")
+              }}
+            />
             {readOnly ? (
               <span className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-surface border border-ts-border text-ts-text-secondary">
-                Live demo – read only
+                Live demo - read only
               </span>
             ) : (
-              <>
-                <SettingsSheet
-                  dailyGoalMinutes={dailyGoalMinutes}
-                  dailyMinimumMinutes={dailyMinimumMinutes}
-                  goalText={goalText}
-                  targetDate={targetDate}
-                  currentTopic={currentTopic}
-                  onSaved={(data) => {
-                    setDailyGoalMinutes(data.dailyGoalMinutes)
-                    setDailyMinimumMinutes(data.dailyMinimumMinutes)
-                    setGoalText(data.goalText || "")
-                    setTargetDate(data.targetDate || "")
-                    setCurrentTopic(data.currentTopic || "")
-                    // Goal/topic now feed the insight facts (unlike the
-                    // numeric fields, which never have) — refetch so a saved
-                    // goal shows up immediately instead of on next reload.
-                    setInsightsToken((k) => k + 1)
-                    setToastMessage("Settings saved")
-                  }}
-                />
                 <FlipButton
                   flipped={isLive}
                   onClick={toggleSession}
@@ -283,7 +289,6 @@ const Dashboard = () => {
                     <span className="hidden sm:inline">Stop session</span>
                   </FlipButtonBack>
                 </FlipButton>
-              </>
             )}
           </div>
         </motion.div>

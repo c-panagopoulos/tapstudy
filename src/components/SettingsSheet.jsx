@@ -42,10 +42,10 @@ const defaultTargetDateValue = () => {
 }
 
 const inputClassName =
-  "w-24 text-center bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+  "w-24 text-center bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent disabled:opacity-50 disabled:cursor-not-allowed [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
 
 const textInputClassName =
-  "w-full bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent"
+  "w-full bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent disabled:opacity-50 disabled:cursor-not-allowed"
 
 const textareaClassName = `${textInputClassName} resize-none`
 
@@ -53,6 +53,7 @@ const textareaClassName = `${textInputClassName} resize-none`
 // re-opening after a cancel always starts from the last saved values
 // instead of whatever was typed (but not saved) last time it was open.
 const SettingsSheet = ({
+  readOnly = false,
   dailyGoalMinutes,
   dailyMinimumMinutes,
   goalText,
@@ -114,7 +115,7 @@ const SettingsSheet = ({
         }),
       })
       if (!res.ok) {
-        throw new Error(res.status === 429 ? "Too many requests — try again in a moment" : "Save failed, try again")
+        throw new Error(res.status === 429 ? "Too many requests - try again in a moment" : "Save failed, try again")
       }
       const data = await res.json()
       onSaved(data)
@@ -164,7 +165,11 @@ const SettingsSheet = ({
       >
         <SheetHeader>
           <SheetTitle>Settings</SheetTitle>
-          <SheetDescription>Set your daily study targets and goal.</SheetDescription>
+          <SheetDescription>
+            {readOnly
+              ? "View only in this read-only demo."
+              : "Set your daily study targets and goal."}
+          </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-5 px-4 scrollbar-surface">
@@ -180,6 +185,7 @@ const SettingsSheet = ({
                 pattern="[0-9]*"
                 value={goal}
                 onChange={(e) => setGoal(sanitizeMinutes(e.target.value))}
+                disabled={readOnly}
                 className={inputClassName}
               />
             </label>
@@ -191,6 +197,7 @@ const SettingsSheet = ({
                 pattern="[0-9]*"
                 value={minimum}
                 onChange={(e) => setMinimum(sanitizeMinutes(e.target.value))}
+                disabled={readOnly}
                 className={inputClassName}
               />
             </label>
@@ -210,6 +217,7 @@ const SettingsSheet = ({
                 value={goalTextInput}
                 onChange={(e) => setGoalTextInput(e.target.value)}
                 placeholder="e.g. Pass the AWS certification exam"
+                disabled={readOnly}
                 className={textareaClassName}
               />
               <span className="self-end text-[11px] text-ts-text-faint">
@@ -234,6 +242,7 @@ const SettingsSheet = ({
                   const value = e.target.value
                   setTargetDateInput(value && value < todayDateValue() ? todayDateValue() : value)
                 }}
+                disabled={readOnly}
                 className={textInputClassName}
               />
             </label>
@@ -245,6 +254,7 @@ const SettingsSheet = ({
                 value={currentTopicInput}
                 onChange={(e) => setCurrentTopicInput(e.target.value)}
                 placeholder="e.g. IAM policies"
+                disabled={readOnly}
                 className={textInputClassName}
               />
             </label>
@@ -262,11 +272,13 @@ const SettingsSheet = ({
             onClick={() => setOpen(false)}
             className="bg-transparent border-ts-border-strong"
           >
-            Cancel
+            {readOnly ? "Close" : "Cancel"}
           </Button>
-          <Button size="sm" onClick={handleSave} disabled={saving}>
-            {saving ? "Saving…" : "Save changes"}
-          </Button>
+          {readOnly ? null : (
+            <Button size="sm" onClick={handleSave} disabled={saving}>
+              {saving ? "Saving…" : "Save changes"}
+            </Button>
+          )}
         </SheetFooter>
       </SheetContent>
     </Sheet>
