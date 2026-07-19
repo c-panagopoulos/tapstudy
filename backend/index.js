@@ -200,7 +200,17 @@ app.delete("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
 
 const MAX_GOAL_TEXT_LENGTH = 200;
 const MAX_CURRENT_TOPIC_LENGTH = 100;
+const MAX_DAILY_MINUTES = 24 * 60; // a day is the only sane upper bound for a daily target — mirrors the frontend's own MAX_MINUTES, but the frontend clamp is trivially bypassed by calling the API directly, so it has to be enforced here too
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+// C0/DEL control characters, excluding tab/newline/CR (those are fine in a
+// multi-line goal, and stripped entirely for the single-line topic below).
+// Postgres's text type rejects embedded NUL outright, throwing a raw DB
+// error instead of the clean 400 these fields should return for any bad
+// input — same reasoning as the calendar-date and id-range checks above.
+// eslint-disable-next-line no-control-regex -- intentional: detecting control chars is the point
+const HAS_DISALLOWED_CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
+// eslint-disable-next-line no-control-regex -- intentional: detecting control chars is the point
+const HAS_ANY_CONTROL_CHARS = /[\x00-\x1F\x7F]/;
 
 // DATE_ONLY_RE only checks digit shape — "2026-02-30" matches it fine and
 // would only fail later at the Postgres INSERT with a raw DB error instead
@@ -250,10 +260,10 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
   const dailyMinimumMinutes = Math.round(Number(req.body.dailyMinimumMinutes));
 
   if (
-    !Number.isFinite(dailyGoalMinutes) || dailyGoalMinutes < 0 ||
-    !Number.isFinite(dailyMinimumMinutes) || dailyMinimumMinutes < 0
+    !Number.isFinite(dailyGoalMinutes) || dailyGoalMinutes < 0 || dailyGoalMinutes > MAX_DAILY_MINUTES ||
+    !Number.isFinite(dailyMinimumMinutes) || dailyMinimumMinutes < 0 || dailyMinimumMinutes > MAX_DAILY_MINUTES
   ) {
-    return res.status(400).json({ error: "dailyGoalMinutes and dailyMinimumMinutes must be non-negative numbers" });
+    return res.status(400).json({ error: `dailyGoalMinutes and dailyMinimumMinutes must be between 0 and ${MAX_DAILY_MINUTES}` });
   }
 
   // A field key missing from the body means "leave it as-is," not "clear
@@ -273,6 +283,9 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
     if (raw.length > MAX_GOAL_TEXT_LENGTH) {
       return res.status(400).json({ error: `goalText must be ${MAX_GOAL_TEXT_LENGTH} characters or fewer` });
     }
+    if (HAS_DISALLOWED_CONTROL_CHARS.test(raw)) {
+      return res.status(400).json({ error: "goalText contains unsupported control characters" });
+    }
     goalText = raw === "" ? null : raw;
   }
 
@@ -280,6 +293,9 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
     const raw = typeof req.body.currentTopic === "string" ? req.body.currentTopic.trim() : "";
     if (raw.length > MAX_CURRENT_TOPIC_LENGTH) {
       return res.status(400).json({ error: `currentTopic must be ${MAX_CURRENT_TOPIC_LENGTH} characters or fewer` });
+    }
+    if (HAS_ANY_CONTROL_CHARS.test(raw)) {
+      return res.status(400).json({ error: "currentTopic contains unsupported control characters" });
     }
     currentTopic = raw === "" ? null : raw;
   }
