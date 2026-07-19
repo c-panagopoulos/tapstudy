@@ -3,6 +3,7 @@ import { motion } from "motion/react"
 import { IconBulb } from "./icons"
 import { fadeUp } from "../lib/animations"
 import { useIsMobileLayout } from "../lib/useIsMobileLayout"
+import { useScrollReveal } from "../lib/useScrollReveal"
 
 // Fetched on mount and again whenever `refreshToken` changes (Dashboard
 // bumps it when a session finishes). Unlike AIInsight, this never calls the
@@ -12,9 +13,8 @@ const DailyTip = ({ refreshToken }) => {
   // Scroll-triggered entrance only below xl (see Dashboard.jsx, same
   // reasoning and threshold) — desktop keeps the original mount animation.
   const isMobileLayout = useIsMobileLayout()
-  const scrollRevealProps = isMobileLayout
-    ? { initial: "hidden", whileInView: "visible", viewport: { once: true, amount: 0.2 } }
-    : {}
+  const reveal = useScrollReveal()
+  const scrollRevealProps = isMobileLayout ? reveal : {}
 
   const [tip, setTip] = useState(null)
   const [rateLimited, setRateLimited] = useState(false)

@@ -20,17 +20,21 @@ import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
 import { formatDuration, formatSessionTime, computeStats } from "../lib/format"
 import { useIsMobileLayout } from "../lib/useIsMobileLayout"
+import { useScrollReveal } from "../lib/useScrollReveal"
 
 const Dashboard = () => {
   // Scroll-triggered card entrances only below xl (where the 3-column grid
   // stacks and most cards start off-screen) — on desktop everything's
-  // already in view at mount, and whileInView there added a visible flash
-  // to the hidden state while the IntersectionObserver caught up, which
-  // the plain mount-triggered animation this replaces never had.
+  // already in view at mount. Each card needs its own useScrollReveal()
+  // call (own ref, own IntersectionObserver), so one per card — not
+  // conditional, hooks always run, only their result gets used or not.
   const isMobileLayout = useIsMobileLayout()
-  const scrollRevealProps = isMobileLayout
-    ? { initial: "hidden", whileInView: "visible", viewport: { once: true, amount: 0.2 } }
-    : {}
+  const statsRowReveal = useScrollReveal()
+  const chartCardReveal = useScrollReveal()
+  const sessionsCardReveal = useScrollReveal()
+  const statsRowProps = isMobileLayout ? statsRowReveal : {}
+  const chartCardProps = isMobileLayout ? chartCardReveal : {}
+  const sessionsCardProps = isMobileLayout ? sessionsCardReveal : {}
 
   const [sessions, setSessions] = useState([])
   const [sessionsLoaded, setSessionsLoaded] = useState(false)
@@ -328,12 +332,12 @@ const Dashboard = () => {
                 this content starts off-screen below the fold — the mount-
                 triggered stagger animation this inherited from the page's
                 top-level wrapper played invisibly before there was any
-                scrolling to see it. scrollRevealProps (mobile-only, see
-                above) triggers it on scroll into view instead — desktop
-                keeps the original mount animation unchanged. */}
+                scrolling to see it. statsRowProps (mobile-only, see above)
+                triggers it on scroll into view instead — desktop keeps the
+                original mount animation unchanged. */}
             <motion.div
               variants={stagger(0.07)}
-              {...scrollRevealProps}
+              {...statsRowProps}
               className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3"
             >
               <motion.div variants={fadeLeft}>
@@ -381,7 +385,7 @@ const Dashboard = () => {
             <motion.div
               variants={fadeUp}
               whileHover={{ y: -4 }}
-              {...scrollRevealProps}
+              {...chartCardProps}
               className="bg-ts-surface border border-ts-border rounded-2xl pt-5 px-5 pb-2"
             >
               <div className="flex items-center justify-between mb-1">
@@ -420,7 +424,7 @@ const Dashboard = () => {
           <motion.div
             variants={fadeUp}
             whileHover={{ y: -4 }}
-            {...scrollRevealProps}
+            {...sessionsCardProps}
             id="sessions"
             className="bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] xl:h-[var(--sessions-h,400px)]"
             style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
