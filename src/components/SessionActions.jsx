@@ -92,7 +92,11 @@ const SessionActions = ({ session, onChanged }) => {
   }
 
   return (
-    <div className="flex items-center gap-0.5 md:hidden md:group-hover:flex">
+    // Stacked vertically instead of side by side — two icons side by side
+    // pushed right up against the duration text next to them, cramping it
+    // horizontally on any narrower row. Stacking costs a bit of the row's
+    // vertical room instead, which every screen size has more to spare of.
+    <div className="flex flex-col items-center gap-0.5 md:hidden md:group-hover:flex">
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogTrigger asChild>
           <button
