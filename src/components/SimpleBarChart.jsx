@@ -5,6 +5,22 @@ const formatDate = (dateStr) => {
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
 }
 
+// Recharts' own auto ticks divide whatever the max happens to be into N
+// even steps — for a max like 2.2h that's 0, 0.6, 1.2, 1.8, 2.4, numbers
+// nobody actually thinks in. Stepping through a fixed list of "nice"
+// human increments (half an hour, then whole hours, then bigger once the
+// range grows) and rounding the top up to a multiple of that step instead
+// always lands on round numbers, whatever the current max is.
+const NICE_HOUR_STEPS = [0.5, 1, 2, 5, 10, 20, 50, 100]
+const buildHourTicks = (maxHours) => {
+  const targetStep = maxHours / 5 // aim for ~5 ticks on the axis
+  const step = NICE_HOUR_STEPS.find((s) => s >= targetStep) || NICE_HOUR_STEPS[NICE_HOUR_STEPS.length - 1]
+  const top = Math.ceil((maxHours || step) / step) * step
+  const ticks = []
+  for (let t = 0; t <= top + 1e-9; t += step) ticks.push(Math.round(t / step) * step)
+  return ticks
+}
+
 const ChartTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null
   return (
@@ -32,6 +48,7 @@ const SimpleBarChart = ({ data: rawData, ...rest }) => {
     ...entry,
     total_hours: Math.round((Number(entry.total_minutes) / 60) * 100) / 100
   }))
+  const hourTicks = buildHourTicks(Math.max(0, ...data.map((d) => d.total_hours)))
 
   return (
     // Recharts' ResponsiveContainer only accepts a fixed prop set (width,
@@ -64,6 +81,8 @@ const SimpleBarChart = ({ data: rawData, ...rest }) => {
               cover the unit without permanently spending width on it. */}
           <YAxis
             width={28}
+            domain={[0, hourTicks[hourTicks.length - 1]]}
+            ticks={hourTicks}
             stroke="var(--color-ts-border-strong)"
             tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
           />
