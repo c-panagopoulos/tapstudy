@@ -57,11 +57,15 @@ const SimpleBarChart = ({ data: rawData, ...rest }) => {
             stroke="var(--color-ts-border-strong)"
             tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
           />
+          {/* No axis label — a rotated "Hours" ate a fixed chunk of width
+              regardless of screen size, squeezing the actual plot area
+              hardest on narrow phones. The card title ("Study time per
+              day") plus the tooltip's "Hours studied: X" on hover already
+              cover the unit without permanently spending width on it. */}
           <YAxis
-            width={50}
+            width={28}
             stroke="var(--color-ts-border-strong)"
             tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
-            label={{ value: 'Hours', angle: -90, position: 'insideLeft', fill: 'var(--color-ts-text-faint)' }}
           />
           <Tooltip
             cursor={{ fill: 'rgba(232, 147, 95, 0.08)' }}
