@@ -231,7 +231,7 @@ const Dashboard = () => {
             />
             <div>
               <h1 className="text-base font-medium text-ts-text-primary">tapstudy</h1>
-              <p className="text-xs text-ts-text-muted">track your study sessions</p>
+              <p className="text-xs text-ts-text-muted">tap to start, tap to stop</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
