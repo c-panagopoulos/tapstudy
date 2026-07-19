@@ -6,7 +6,6 @@ import { IconSparkle } from "./icons"
 import { fadeUp } from "../lib/animations"
 import FadeDivider from "./FadeDivider"
 import { useIsMobileLayout } from "../lib/useIsMobileLayout"
-import { useScrollReveal } from "../lib/useScrollReveal"
 
 // These patterns describe more than "the last 7 days" (a month-long trend,
 // a future deadline) — showing the "Last 7 days" subtitle alongside one of
@@ -22,8 +21,9 @@ const AIInsight = ({ refreshToken }) => {
   // Scroll-triggered entrance only below xl (see Dashboard.jsx, same
   // reasoning and threshold) — desktop keeps the original mount animation.
   const isMobileLayout = useIsMobileLayout()
-  const reveal = useScrollReveal()
-  const scrollRevealProps = isMobileLayout ? reveal : {}
+  const scrollRevealProps = isMobileLayout
+    ? { initial: "hidden", whileInView: "visible", viewport: { once: true, amount: 0.2 } }
+    : {}
 
   const [insights, setInsights] = useState([])
   const [patternKeys, setPatternKeys] = useState([])
