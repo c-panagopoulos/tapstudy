@@ -434,7 +434,7 @@ const Dashboard = () => {
                   const active = !session.end_time
                   const duration = formatDuration(session.start_time, session.end_time)
                   return (
-                      <div className="group flex items-center justify-between gap-2 py-3">
+                      <div className="group relative flex items-center justify-between gap-2 py-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-ts-text-faint" />
                         <div className="min-w-0">
@@ -472,10 +472,14 @@ const Dashboard = () => {
                             </>
                           )}
                         </div>
-                        {!active && !readOnly ? (
-                          <SessionActions session={session} onChanged={refreshAfterSessionEdit} />
-                        ) : null}
                       </div>
+                      {/* Positioned absolutely (see SessionActions itself)
+                          against this row's `relative` so revealing it on
+                          hover can never grow the row's height, regardless
+                          of the icons' own size or layout. */}
+                      {!active && !readOnly ? (
+                        <SessionActions session={session} onChanged={refreshAfterSessionEdit} />
+                      ) : null}
                     </div>
                   )
                 })}

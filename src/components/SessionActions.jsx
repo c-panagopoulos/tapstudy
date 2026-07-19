@@ -92,11 +92,15 @@ const SessionActions = ({ session, onChanged }) => {
   }
 
   return (
-    // Stacked vertically instead of side by side — two icons side by side
-    // pushed right up against the duration text next to them, cramping it
-    // horizontally on any narrower row. Stacking costs a bit of the row's
-    // vertical room instead, which every screen size has more to spare of.
-    <div className="flex flex-col items-center gap-0.5 md:hidden md:group-hover:flex">
+    // Stacked vertically and positioned absolutely over the row's right
+    // edge (against the `relative` row in Dashboard.jsx), vertically
+    // centered — not a normal-flow flex sibling. Two stacked icons are
+    // taller than the row's own text content, so as a flex sibling
+    // revealing them on hover grew the whole row's height; taking them out
+    // of flow entirely means their size can never affect it, regardless of
+    // orientation. bg-ts-surface covers the duration text underneath
+    // instead of overlapping it illegibly.
+    <div className="absolute right-0 top-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 bg-ts-surface pl-2 md:hidden md:group-hover:flex">
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogTrigger asChild>
           <button
