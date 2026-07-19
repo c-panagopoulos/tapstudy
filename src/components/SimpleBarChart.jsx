@@ -33,11 +33,6 @@ const SimpleBarChart = ({ data: rawData, ...rest }) => {
     total_hours: Math.round((Number(entry.total_minutes) / 60) * 100) / 100
   }))
 
-  // Skip enough ticks to keep ~8 labels on screen regardless of range —
-  // otherwise the 30D/90D toggle would try to cram 30-90 date labels into
-  // the same width that comfortably fits 7.
-  const tickInterval = Math.max(0, Math.ceil(data.length / 8) - 1)
-
   return (
     // Recharts' ResponsiveContainer only accepts a fixed prop set (width,
     // height, id, className, ...) and silently drops anything else — it
@@ -52,7 +47,13 @@ const SimpleBarChart = ({ data: rawData, ...rest }) => {
           <XAxis
             dataKey="day"
             tickFormatter={formatDate}
-            interval={tickInterval}
+            // "preserveStartEnd" measures actual rendered label widths
+            // against the real container width and skips whatever would
+            // overlap — unlike a fixed interval computed from data.length
+            // alone, this stays correct on any screen width (a 30D/90D
+            // view crammed into a narrow phone needs to drop far more
+            // labels than the same range on a desktop-width chart).
+            interval="preserveStartEnd"
             stroke="var(--color-ts-border-strong)"
             tick={{ fill: 'var(--color-ts-text-faint)', fontSize: 11.5 }}
           />

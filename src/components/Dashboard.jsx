@@ -268,12 +268,19 @@ const Dashboard = () => {
                   {/* Background lives on each face, not the shared FlipButton
                       wrapper — the two faces need different colors (accent
                       vs. destructive) so the flip is actually visible, not
-                      just the same-colored button with different text. */}
-                  <FlipButtonFront className="px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text">
-                    + New session
+                      just the same-colored button with different text.
+                      Shorter label below sm: "+ New session" wrapped to two
+                      lines on narrow phones, making this button taller than
+                      the fixed-height gear icon next to it and breaking
+                      their alignment — whitespace-nowrap alone would've
+                      just let it overflow instead of wrapping. */}
+                  <FlipButtonFront className="px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text whitespace-nowrap">
+                    <span className="sm:hidden">+ New</span>
+                    <span className="hidden sm:inline">+ New session</span>
                   </FlipButtonFront>
-                  <FlipButtonBack className="px-3.5 py-[7px] rounded-lg bg-destructive text-white">
-                    Stop session
+                  <FlipButtonBack className="px-3.5 py-[7px] rounded-lg bg-destructive text-white whitespace-nowrap">
+                    <span className="sm:hidden">Stop</span>
+                    <span className="hidden sm:inline">Stop session</span>
                   </FlipButtonBack>
                 </FlipButton>
               </>
