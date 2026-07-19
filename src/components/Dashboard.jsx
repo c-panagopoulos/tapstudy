@@ -313,8 +313,19 @@ const Dashboard = () => {
                 columns off actual available width at any viewport, and
                 since there are only ever 5 items, it can never produce more
                 than 5 columns regardless of screen size. */}
+            {/* Mobile stacks all three grid columns into one, so most of
+                this content starts off-screen below the fold — the mount-
+                triggered stagger animation this inherited from the page's
+                top-level wrapper played invisibly before there was any
+                scrolling to see it. whileInView (per-card, not on some
+                shared tall ancestor, so its own bounding box actually
+                matches when it's on screen) triggers it exactly when
+                scrolled into view instead, on any screen size. */}
             <motion.div
               variants={stagger(0.07)}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
               className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3"
             >
               <motion.div variants={fadeLeft}>
@@ -362,6 +373,9 @@ const Dashboard = () => {
             <motion.div
               variants={fadeUp}
               whileHover={{ y: -4 }}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true, amount: 0.2 }}
               className="bg-ts-surface border border-ts-border rounded-2xl pt-5 px-5 pb-2"
             >
               <div className="flex items-center justify-between mb-1">
@@ -400,6 +414,9 @@ const Dashboard = () => {
           <motion.div
             variants={fadeUp}
             whileHover={{ y: -4 }}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true, amount: 0.2 }}
             id="sessions"
             className="bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] xl:h-[var(--sessions-h,400px)]"
             style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
