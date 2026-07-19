@@ -289,6 +289,11 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
       targetDate = null;
     } else if (typeof req.body.targetDate !== "string" || !isValidCalendarDate(req.body.targetDate)) {
       return res.status(400).json({ error: "targetDate must be a real YYYY-MM-DD date string or null" });
+    // The frontend's <input min> is only a UI hint (a past date can still be
+    // typed in directly), so enforce it here too — a goal deadline that's
+    // already passed would just show a nonsensical negative days-left.
+    } else if (req.body.targetDate < appDayKey(new Date())) {
+      return res.status(400).json({ error: "targetDate can't be in the past" });
     } else {
       targetDate = req.body.targetDate;
     }

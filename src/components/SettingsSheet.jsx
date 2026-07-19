@@ -23,6 +23,24 @@ const sanitizeMinutes = (raw) => {
   return String(Math.min(MAX_MINUTES, Number(digits)))
 }
 
+// <input type="date">'s value/min are always "YYYY-MM-DD" regardless of
+// locale — using the Date object's local getters (not toISOString, which is
+// UTC) keeps "today" meaning the day it actually is wherever this form is
+// being filled out, same reasoning as SessionActions' toLocalInputValue.
+const toDateInputValue = (date) => {
+  const pad = (n) => String(n).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+const todayDateValue = () => toDateInputValue(new Date())
+// No goal date set yet gets a one-week-out suggestion instead of a blank
+// field — a starting point to adjust rather than an empty picker, since
+// most goals have *some* rough deadline in mind.
+const defaultTargetDateValue = () => {
+  const d = new Date()
+  d.setDate(d.getDate() + 7)
+  return toDateInputValue(d)
+}
+
 const inputClassName =
   "w-24 text-center bg-ts-bg border border-ts-border rounded-lg px-3 py-2 text-sm text-ts-text-primary focus:outline-none focus:border-ts-accent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
 
@@ -47,7 +65,7 @@ const SettingsSheet = ({
   const [goal, setGoal] = useState(String(dailyGoalMinutes))
   const [minimum, setMinimum] = useState(String(dailyMinimumMinutes))
   const [goalTextInput, setGoalTextInput] = useState(goalText || "")
-  const [targetDateInput, setTargetDateInput] = useState(targetDate || "")
+  const [targetDateInput, setTargetDateInput] = useState(targetDate || defaultTargetDateValue())
   const [currentTopicInput, setCurrentTopicInput] = useState(currentTopic || "")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -58,7 +76,7 @@ const SettingsSheet = ({
       setGoal(String(dailyGoalMinutes))
       setMinimum(String(dailyMinimumMinutes))
       setGoalTextInput(goalText || "")
-      setTargetDateInput(targetDate || "")
+      setTargetDateInput(targetDate || defaultTargetDateValue())
       setCurrentTopicInput(currentTopic || "")
       setError(null)
     }
@@ -171,13 +189,23 @@ const SettingsSheet = ({
                 placeholder="e.g. Pass the AWS certification exam"
                 className={textareaClassName}
               />
+              <span className="self-end text-[11px] text-ts-text-faint">
+                {goalTextInput.length}/{MAX_GOAL_LENGTH}
+              </span>
             </label>
             <label className="flex flex-col gap-1.5">
               <span className="text-sm text-ts-text-secondary">Target date (optional)</span>
               <input
                 type="date"
+                min={todayDateValue()}
                 value={targetDateInput}
-                onChange={(e) => setTargetDateInput(e.target.value)}
+                onChange={(e) => {
+                  // min only grays out past dates in the native picker — it
+                  // doesn't stop one from being typed in directly, so clamp
+                  // here too rather than relying on the browser alone.
+                  const value = e.target.value
+                  setTargetDateInput(value && value < todayDateValue() ? todayDateValue() : value)
+                }}
                 className={textInputClassName}
               />
             </label>

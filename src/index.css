@@ -117,6 +117,11 @@
     @apply font-sans;
     scrollbar-width: thin;
     scrollbar-color: var(--color-ts-border-strong) var(--color-ts-bg);
+    /* No light theme anywhere in this app (see :root/.dark above) — without
+       this, native controls (the date/datetime-local calendar popups in
+       SettingsSheet and SessionActions) default to a light browser theme
+       that clashes with everything else. */
+    color-scheme: dark;
   }
   html::-webkit-scrollbar {
     width: 8px;
