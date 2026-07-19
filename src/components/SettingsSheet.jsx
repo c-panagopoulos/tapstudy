@@ -131,12 +131,31 @@ const SettingsSheet = ({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Settings">
+        {/* Every other icon-only button on the dashboard (session edit/
+            delete) is faint by default and brightens on hover — this one
+            had no color override at all, so it just inherited the ambient
+            near-white foreground color and stood out as looking "off". */}
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Settings"
+          className="text-ts-text-faint hover:text-ts-text-primary"
+        >
           <Settings size={16} />
         </Button>
       </SheetTrigger>
       <SheetContent
         onKeyDown={handleContentKeyDown}
+        // Radix focuses the first focusable element on open by default —
+        // here that's the "Daily goal" text input, which pops the mobile
+        // keyboard open immediately for no reason the moment you open
+        // Settings. Focus the panel itself instead (Radix already makes it
+        // focusable for exactly this case) so nothing is focused until you
+        // actually tap a field.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          e.currentTarget.focus()
+        }}
         // Fixed 380px overflowed off the left edge on anything narrower
         // than that (e.g. a folded Galaxy Z Fold at 344px) since the sheet
         // is fixed to the right edge — width now tracks the viewport with

@@ -88,7 +88,7 @@ const AIInsight = ({ refreshToken }) => {
             </p>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col divide-y divide-ts-border xl:justify-center">
+          <div className="flex-1 flex flex-col divide-y divide-ts-border-strong xl:justify-center">
             {insights.map((text, i) => (
               // py- (not pb-) so each row gets breathing room on both sides
               // of the divider, not just below it — with only pb-3 before,
