@@ -78,7 +78,18 @@ const AIInsight = ({ refreshToken }) => {
       <div className="flex-1 flex flex-col">
         {status === "loading" ? (
           <div className="flex-1 flex items-center gap-3">
-            <IconSparkle className="text-ts-accent shrink-0" size={16} />
+            {/* Only this loading state's sparkle spins — a static icon next
+                to "Thinking…" gave no sense that anything was actually
+                happening during what can be an 8-30s wait on first load.
+                A plain CSS/Framer Motion spin instead of pulling in a
+                loader library (see the Live-indicator ripple earlier) —
+                same reasoning, no new dependency for something this small. */}
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ repeat: Infinity, duration: 1.6, ease: "linear" }}
+            >
+              <IconSparkle className="text-ts-accent shrink-0" size={16} />
+            </motion.div>
             <p className="text-sm text-ts-text-secondary">Thinking about your week…</p>
           </div>
         ) : status === "rate-limited" ? (
