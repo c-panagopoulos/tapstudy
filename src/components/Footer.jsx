@@ -1,6 +1,7 @@
 import { motion } from "motion/react"
 import { fadeUp } from "../lib/animations"
 import AboutDialog from "./AboutDialog"
+import FadeDivider from "./FadeDivider"
 
 const GitHubIcon = () => (
   <svg width="18" height="18" viewBox="0 0 19 19" fill="currentColor">
@@ -17,10 +18,8 @@ const LinkedInIcon = () => (
 const buildTag = import.meta.env.VITE_BUILD_TAG
 
 const Footer = () => (
-  <motion.div
-    variants={fadeUp}
-    className="flex flex-col gap-3 border-t border-ts-border pt-4"
-  >
+  <motion.div variants={fadeUp} className="flex flex-col gap-3">
+    <FadeDivider />
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
       <p className="text-[11px] text-ts-text-faint text-center sm:text-left">
         Built with <span className="text-ts-accent">React, Express &amp; PostgreSQL</span> — self-hosted on Docker with local AI (Ollama).

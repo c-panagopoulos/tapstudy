@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { motion } from "motion/react"
 import { IconSparkle } from "./icons"
 import { fadeUp } from "../lib/animations"
+import FadeDivider from "./FadeDivider"
 
 // These patterns describe more than "the last 7 days" (a month-long trend,
 // a future deadline) — showing the "Last 7 days" subtitle alongside one of
@@ -88,15 +89,19 @@ const AIInsight = ({ refreshToken }) => {
             </p>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col divide-y divide-ts-border-strong xl:justify-center">
+          <div className="flex-1 flex flex-col xl:justify-center">
             {insights.map((text, i) => (
-              // py- (not pb-) so each row gets breathing room on both sides
-              // of the divider, not just below it — with only pb-3 before,
-              // rows sat flush against the divider above them, reading as
-              // cramped even with the extra vertical room this card has.
-              <div key={i} className="flex items-center gap-3 py-3">
-                <IconSparkle className="text-ts-accent shrink-0" size={16} />
-                <p className="text-sm text-ts-text-secondary">{text}</p>
+              <div key={i}>
+                {i > 0 ? <FadeDivider strong /> : null}
+                {/* py- (not pb-) so each row gets breathing room on both
+                    sides of the divider, not just below it — with only
+                    pb-3 before, rows sat flush against the divider above
+                    them, reading as cramped even with the extra vertical
+                    room this card has. */}
+                <div className="flex items-center gap-3 py-3">
+                  <IconSparkle className="text-ts-accent shrink-0" size={16} />
+                  <p className="text-sm text-ts-text-secondary">{text}</p>
+                </div>
               </div>
             ))}
           </div>

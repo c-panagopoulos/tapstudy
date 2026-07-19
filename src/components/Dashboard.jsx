@@ -16,6 +16,7 @@ import { FlipButton, FlipButtonFront, FlipButtonBack } from "./animate-ui/primit
 import Toast from "./Toast"
 import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
+import FadeDivider from "./FadeDivider"
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
 import { formatDuration, formatSessionTime, computeStats } from "../lib/format"
@@ -432,12 +433,10 @@ const Dashboard = () => {
                 items={sessions.map((session, index) => {
                   const active = !session.end_time
                   const duration = formatDuration(session.start_time, session.end_time)
-                  const isLast = index === sessions.length - 1
                   return (
-                    <div
-                      className={`group flex items-center justify-between gap-2 py-3 ${isLast ? '' : 'border-b border-ts-border-strong'}`}
-                      style={{ borderBottomWidth: isLast ? 0 : '0.5px' }}
-                    >
+                    <>
+                      {index > 0 ? <FadeDivider strong /> : null}
+                      <div className="group flex items-center justify-between gap-2 py-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-ts-text-faint" />
                         <div className="min-w-0">
@@ -479,7 +478,8 @@ const Dashboard = () => {
                           <SessionActions session={session} onChanged={refreshAfterSessionEdit} />
                         ) : null}
                       </div>
-                    </div>
+                      </div>
+                    </>
                   )
                 })}
                 showGradients={true}
