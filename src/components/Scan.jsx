@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react"
+import { useNavigate } from "react-router-dom"
 import { motion } from "motion/react"
 
 const AnimatedCheck = () => (
@@ -56,6 +57,7 @@ const AnimatedStop = () => (
 const Scan = () => {
   const [status, setStatus] = useState("loading")
   const hasFired = useRef(false)
+  const navigate = useNavigate()
 
   useEffect(() => {
     if (hasFired.current) return
@@ -78,6 +80,17 @@ const Scan = () => {
     }
     doScan()
   }, [])
+
+  // A successful tap has nothing more to do here once you've seen the
+  // confirmation — long enough to actually register the animation and
+  // read the text (~1s), short enough not to feel like a stuck page.
+  // Errors/rate-limits stay put instead, since there's a message worth
+  // reading and no obvious next screen to send you to.
+  useEffect(() => {
+    if (status !== "started" && status !== "stopped") return
+    const timeout = setTimeout(() => navigate("/"), 1800)
+    return () => clearTimeout(timeout)
+  }, [status, navigate])
 
   return (
     <div className="relative z-0 min-h-screen flex items-center justify-center bg-ts-bg">
