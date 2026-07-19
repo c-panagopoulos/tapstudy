@@ -435,7 +435,15 @@ const Dashboard = () => {
                   const duration = formatDuration(session.start_time, session.end_time)
                   return (
                     <>
-                      {index > 0 ? <FadeDivider strong /> : null}
+                      {/* AnimatedList wraps each row in its own padded box
+                          (px-3 py-1) plus a mb-1 gap between them — since
+                          this divider is the first thing inside the NEXT
+                          row's box, it naturally sits with ~24px above it
+                          (this row's own pb-3 + both boxes' padding + the
+                          mb-1 gap) but only ~12px below (the next row's own
+                          pt-3), reading as off-center. mb-3 makes up that
+                          12px difference so it sits visually centered. */}
+                      {index > 0 ? <FadeDivider strong className="mb-3" /> : null}
                       <div className="group flex items-center justify-between gap-2 py-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-ts-text-faint" />
