@@ -79,8 +79,7 @@ const AIInsight = ({ refreshToken }) => {
       ) : null}
       <div className="flex-1 flex flex-col">
         {status === "loading" ? (
-          <div className="flex-1 flex items-center gap-3">
-            <IconSparkle className="text-ts-accent shrink-0" size={16} />
+          <div className="flex-1 flex items-center justify-center gap-3">
             <p className="text-sm text-ts-text-secondary flex items-center gap-1.5">
               Thinking about your week
               <Orbit size="16" speed="1.5" color="var(--color-ts-accent)" />
