@@ -27,6 +27,9 @@ const Toast = ({ message, variant = "success", onDismiss }) => {
       <AnimatePresence>
         {message ? (
           <motion.div
+            role={variant === "error" ? "alert" : "status"}
+            aria-live={variant === "error" ? "assertive" : "polite"}
+            aria-atomic="true"
             initial={{ opacity: 0, y: -16, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.95 }}
