@@ -12,7 +12,13 @@ const RING_ABOVE_MINIMUM = '#e8c15f'
 
 const GoalProgressRing = ({ current, goal, metMinimum }) => {
   const pct = goal > 0 ? Math.min(current / goal, 1) * 100 : 0
-  const goalReached = goal > 0 && current >= goal
+  // Compare the rounded value, not the raw one — current/goal are minute
+  // floats (a live session's elapsed time included), so raw current can sit
+  // just under goal (e.g. 119.67/120) while the rounded, displayed percent
+  // already reads "100%". Comparing raw values there left the ring amber
+  // under a label that says the goal is met.
+  const roundedPct = Math.round(pct)
+  const goalReached = goal > 0 && roundedPct >= 100
   const ringColor = goalReached
     ? 'var(--color-ts-accent)'
     : metMinimum
@@ -41,11 +47,15 @@ const GoalProgressRing = ({ current, goal, metMinimum }) => {
             endAngle={-270}
           >
             <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-            <RadialBar dataKey="value" background={{ fill: 'var(--color-ts-border-strong)' }} cornerRadius={9} />
+            {/* Rounded corners on a true 360° arc leave a visible seam where
+                the start and end caps meet (top of the ring) instead of a
+                closed circle — squared off once the goal is reached, where
+                the ring is a full circle, and rounded only for partial fill. */}
+            <RadialBar dataKey="value" background={{ fill: 'var(--color-ts-border-strong)' }} cornerRadius={goalReached ? 0 : 9} />
           </RadialBarChart>
           <div className="absolute inset-0 flex items-center justify-center">
             <span className="text-base font-medium text-ts-text-primary">
-              <NumberFlow value={Math.round(pct)} suffix="%" />
+              <NumberFlow value={roundedPct} suffix="%" />
             </span>
           </div>
         </div>
