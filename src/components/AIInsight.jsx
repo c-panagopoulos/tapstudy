@@ -58,13 +58,6 @@ const AIInsight = ({ refreshToken }) => {
 
   const hasBroaderScope = patternKeys.some((key) => BROADER_SCOPE_PATTERN_KEYS.includes(key))
 
-  // Fail quietly — this is a nice-to-have, not core functionality. If Ollama
-  // isn't running (e.g. local dev without the container), the dashboard
-  // should look exactly like it did before this feature existed. A
-  // rate-limited response is different: it's actionable (wait and retry),
-  // so it gets its own visible state below instead of vanishing.
-  if (status === "error") return null
-
   return (
     <motion.div
       variants={fadeUp}
@@ -89,7 +82,14 @@ const AIInsight = ({ refreshToken }) => {
           <div className="flex-1 flex items-center gap-3">
             <IconSparkle className="text-ts-accent shrink-0" size={16} />
             <p className="text-sm text-ts-text-secondary">
-              Too many requests to the AI just now — try again in a minute.
+              Too many requests to the AI just now - try again in a minute.
+            </p>
+          </div>
+        ) : status === "error" ? (
+          <div className="flex-1 flex items-center gap-3">
+            <IconSparkle className="text-ts-accent shrink-0" size={16} />
+            <p className="text-sm text-ts-text-secondary">
+              Couldn't load insights - try refreshing the page.
             </p>
           </div>
         ) : (

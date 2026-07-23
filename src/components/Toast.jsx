@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { CheckCircle2 } from "lucide-react"
+import { CheckCircle2, AlertCircle } from "lucide-react"
 
-// Simple auto-dismissing success toast. Parent owns `message` (null = hidden)
-// and just needs to clear it via onDismiss when the timer fires — no need
-// to track visibility separately.
-const Toast = ({ message, onDismiss }) => {
+// Simple auto-dismissing toast. Parent owns `message` (null = hidden) and
+// just needs to clear it via onDismiss when the timer fires — no need to
+// track visibility separately. `variant` only changes the icon/color, not
+// the layout — this is still the one shared toast, not two components.
+const Toast = ({ message, variant = "success", onDismiss }) => {
   // Dashboard passes a new inline onDismiss on every render (it re-renders
   // every ~5s from its own polling), so depending on it directly would
   // restart this timer before it ever fires. Reading the latest callback
@@ -32,7 +33,11 @@ const Toast = ({ message, onDismiss }) => {
             transition={{ duration: 0.2 }}
             className="flex items-center gap-2 bg-ts-surface border border-ts-border rounded-xl px-4 py-3 shadow-lg text-sm text-ts-text-primary"
           >
-            <CheckCircle2 size={16} className="text-ts-success shrink-0" />
+            {variant === "error" ? (
+              <AlertCircle size={16} className="text-red-400 shrink-0" />
+            ) : (
+              <CheckCircle2 size={16} className="text-ts-success shrink-0" />
+            )}
             {message}
           </motion.div>
         ) : null}

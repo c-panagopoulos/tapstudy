@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react"
 import { motion } from "motion/react"
 import NumberFlow from "@number-flow/react"
+
 import AIInsight from "./AIInsight"
 import DailyTip from "./DailyTip"
 import SimpleBarChart from "./SimpleBarChart"
@@ -16,6 +17,7 @@ import { FlipButton, FlipButtonFront, FlipButtonBack } from "./animate-ui/primit
 import Toast from "./Toast"
 import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
+
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
 import { formatDuration, formatSessionTime, computeStats } from "../lib/format"
@@ -33,6 +35,11 @@ const Dashboard = () => {
   const [readOnly, setReadOnly] = useState(false)
   const [timezone, setTimezone] = useState('UTC')
   const [toastMessage, setToastMessage] = useState(null)
+  const [toastVariant, setToastVariant] = useState("success")
+  const showError = (message) => {
+    setToastVariant("error")
+    setToastMessage(message)
+  }
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
   // Persisted so the chart doesn't silently reset to 7D on every reload
@@ -98,7 +105,19 @@ const Dashboard = () => {
     const fetchSettings = async () => {
       try {
         const res = await fetch('/api/settings')
-        if (!res.ok) return
+        // Unlike the sessions/dailyStats polls below, this effect only ever
+        // runs once (mount only, no setInterval) — a silent failure here
+        // isn't "wait for the next poll to recover", it's the defaults
+        // sticking for the rest of the visit. Worth a toast rather than
+        // leaving the user looking at a "0 minute goal" they never set.
+        if (!res.ok) {
+          showError(
+            res.status === 429
+              ? "Too many requests - try again in a moment"
+              : "Couldn't load your settings, try refreshing"
+          )
+          return
+        }
         const data = await res.json()
         setDailyGoalMinutes(data.dailyGoalMinutes)
         setDailyMinimumMinutes(data.dailyMinimumMinutes)
@@ -108,7 +127,7 @@ const Dashboard = () => {
         setReadOnly(data.readOnly)
         setTimezone(data.timezone || 'UTC')
       } catch {
-        // keep whatever defaults/last-loaded settings were already in state
+        showError("Couldn't load your settings, try refreshing")
       }
     }
     fetchSettings()
@@ -139,9 +158,9 @@ const Dashboard = () => {
       // surfaced: rapid clicks blow through the rate limit, scan 429s, and
       // with no feedback the button just looked stuck).
       if (!scanRes.ok) {
-        setToastMessage(
+        showError(
           scanRes.status === 429
-            ? "Too many requests — try again in a moment"
+            ? "Too many requests - try again in a moment"
             : "Couldn't update the session, try again"
         )
         return
@@ -158,7 +177,7 @@ const Dashboard = () => {
       if (sessionsRes.ok) setSessions(await sessionsRes.json())
       if (dailyRes.ok) setDailyStats(await dailyRes.json())
     } catch {
-      setToastMessage("Couldn't update the session, try again")
+      showError("Couldn't update the session, try again")
     }
   }
 
@@ -258,6 +277,7 @@ const Dashboard = () => {
                 // numeric fields, which never have) — refetch so a saved
                 // goal shows up immediately instead of on next reload.
                 setInsightsToken((k) => k + 1)
+                setToastVariant("success")
                 setToastMessage("Settings saved")
               }}
             />
@@ -295,7 +315,7 @@ const Dashboard = () => {
 
         <motion.div
           variants={stagger(0.15)}
-          className="grid grid-cols-1 xl:grid-cols-[320px_minmax(0,1fr)_320px] gap-6 items-start"
+          className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_280px] gap-6 items-start"
         >
           <motion.div
             variants={stagger(0.1)}
@@ -317,10 +337,19 @@ const Dashboard = () => {
                 cards way wider than their content needs. auto-fit sizes
                 columns off actual available width at any viewport, and
                 since there are only ever 5 items, it can never produce more
-                than 5 columns regardless of screen size. */}
+                than 5 columns regardless of screen size.
+                The 130px floor used to be tuned tight enough that ordinary
+                laptop widths (~1360-1440px, where the xl 3-column page
+                layout narrows this column to 550-700px) landed on exactly
+                4 of the 5 columns instead of all 5, leaving the last card
+                stranded alone with empty space beside it. 110px (plus the
+                280px, was 320px, sidebar columns above) keeps 5 columns
+                fitting in a single row across that whole common-laptop
+                range with room to spare, so the bad wraps below-5 just
+                don't come up in practice anymore. */}
             <motion.div
               variants={stagger(0.07)}
-              className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3"
+              className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3"
             >
               <motion.div variants={fadeLeft}>
                 <GoalProgressRing
@@ -391,7 +420,9 @@ const Dashboard = () => {
               </div>
               <p className="text-xs text-ts-text-faint mb-5">Last {chartRangeDays} days</p>
               <ChartDescription refreshToken={insightsToken} chartRangeDays={chartRangeDays} />
-              {!dailyStatsLoaded ? null : dailyStats.length === 0 ? (
+              {!dailyStatsLoaded ? (
+                <EmptyState title="Couldn't load your stats" message="Try refreshing the page." />
+              ) : dailyStats.length === 0 ? (
                 <EmptyState
                   title="No study time recorded yet"
                   message="Tap your NFC tag or press “+ New session” to start your first session."
@@ -426,7 +457,9 @@ const Dashboard = () => {
               ) : null}
             </div>
             <div className="flex-1 min-h-0">
-              {!sessionsLoaded ? null : sessions.length === 0 ? (
+              {!sessionsLoaded ? (
+                <EmptyState title="Couldn't load sessions" message="Try refreshing the page." />
+              ) : sessions.length === 0 ? (
                 <EmptyState
                   title="No sessions yet"
                   message="Tap your NFC tag or press “+ New session” to get started."
@@ -495,7 +528,7 @@ const Dashboard = () => {
 
         <Footer />
       </motion.div>
-      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
+      <Toast message={toastMessage} variant={toastVariant} onDismiss={() => setToastMessage(null)} />
     </div>
   )
 }

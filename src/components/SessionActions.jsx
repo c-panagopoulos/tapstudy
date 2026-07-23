@@ -63,7 +63,7 @@ const SessionActions = ({ session, onChanged }) => {
       // body — parsing one before checking res.ok would throw a raw
       // SyntaxError and surface its cryptic text as the error message.
       if (!res.ok) {
-        throw new Error(res.status === 429 ? "Too many requests — try again in a moment" : "save failed")
+        throw new Error(res.status === 429 ? "Too many requests - try again in a moment" : "save failed")
       }
       setEditOpen(false)
       onChanged()
@@ -80,7 +80,7 @@ const SessionActions = ({ session, onChanged }) => {
     try {
       const res = await fetch(`/api/sessions/${session.id}`, { method: "DELETE" })
       if (!res.ok) {
-        throw new Error(res.status === 429 ? "Too many requests — try again in a moment" : "delete failed")
+        throw new Error(res.status === 429 ? "Too many requests - try again in a moment" : "delete failed")
       }
       setDeleteOpen(false)
       onChanged()
