@@ -27,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY backend/index.js backend/db.js ./backend/
+COPY backend/index.js backend/db.js backend/ollama.js backend/dailyTips.js ./backend/
 COPY --from=backend-deps /app/backend/node_modules ./backend/node_modules
 COPY --from=frontend-build /app/dist /usr/share/nginx/html
 

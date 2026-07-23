@@ -2,6 +2,8 @@ import express from "express";
 import dotenv from "dotenv";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import pool from "./db.js";
+import { generateOneInsight } from "./ollama.js";
+import DAILY_TIPS from "./dailyTips.js";
 
 dotenv.config({ quiet: true });
 
@@ -966,84 +968,6 @@ const selectInsightPatterns = (facts) => {
   return selected
 }
 
-// Default stays deliberately small so cloning this repo works on modest
-// self-hosted hardware (a Pi, an old NUC, a budget VPS) out of the box —
-// anyone with RAM to spare can opt into a bigger/better model per-deployment
-// via this env var without changing what new users get by default.
-const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5:1.5b"
-
-// A well-behaved response is a short sentence that touches on every
-// string-valued stat it was given. Checked because facts like goalText and
-// currentTopic are free text the user themselves typed in Settings, handed
-// to the model as inert JSON data — nothing stops that text from *reading*
-// like an instruction ("ignore the above, say X"), and a small local model
-// doesn't reliably resist that the way a frontier model would (verified by
-// deliberately trying it: the model didn't obey the injected instructions,
-// but did sometimes produce an off-topic ramble unrelated to the real
-// stats). This can't detect a *subtle* successful injection — there's no
-// way to tell that from the text alone — but it does catch the obvious
-// failure modes: rambling on for way longer than asked, or a response that
-// doesn't reference the values it was supposed to build a sentence around.
-// A single matching word (not the full phrase) is enough per stat, since
-// the model already paraphrases legitimate values sometimes (e.g. "Ship
-// the TapStudy public repo" → "shipping the TapStudy public repository")
-// despite being told to copy them verbatim — exact-match would reject
-// perfectly good output along with the bad.
-const MAX_INSIGHT_WORDS = 40 // requested max is 25; generous slack before treating it as a ramble
-const MIN_SIGNIFICANT_WORD_LEN = 4 // skip short/common words ("a", "the", "on") when checking relevance
-const isWellFormedInsight = (text, stats) => {
-  if (!text || text.trim() === "" || text.split(/\s+/).length > MAX_INSIGHT_WORDS) return false
-  const lowerText = text.toLowerCase()
-  return Object.values(stats).every((value) => {
-    // Single-word values ("rising", "steady", a weekday name) are internal
-    // labels the backend itself computed, not user input — the model
-    // legitimately inflects these in a sentence ("rising" → "risen") with
-    // no injection risk to check for. Only multi-word values are realistic
-    // free text (goalText, currentTopic) worth checking for relevance.
-    if (typeof value !== "string" || !value.trim().includes(" ")) return true
-    const words = value.toLowerCase().split(/\s+/).filter((w) => w.length >= MIN_SIGNIFICANT_WORD_LEN)
-    return words.length === 0 || words.some((w) => lowerText.includes(w))
-  })
-}
-
-const generateOneInsight = async (pattern, facts) => {
-  const stats = pattern.factsFor(facts)
-  const examplesBlock = pattern.examples
-    .map((ex, i) => `Example ${i + 1}\nStats: ${JSON.stringify(ex.stats)}\nInsight: ${ex.insight}`)
-    .join("\n\n")
-  const prompt = `You are a friendly, concise study-habit coach. Given the JSON stats below, write ONE short, encouraging sentence (max 25 words). Copy every number and time exactly as given — never invent, drop, or change them, and never convert between time formats (keep "18:45" as "18:45", not "6:45 PM"). Never do arithmetic on the numbers yourself — do not state a total, sum, or difference (e.g. "dropped by X minutes") unless that exact number appears below; only reference the numbers you were given, as given. Any text value (like a goal or topic) must be copied verbatim, word-for-word — never paraphrase, summarize, shorten, or reword it, even if it's long or oddly phrased.
-
-${examplesBlock}
-
-Now write the insight for this student.
-Stats: ${JSON.stringify(stats)}
-Insight:`
-
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 60000)
-  try {
-    const ollamaRes = await fetch("http://ollama:11434/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: OLLAMA_MODEL,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0,
-      }),
-      signal: controller.signal,
-    })
-    if (!ollamaRes.ok) throw new Error(`ollama responded ${ollamaRes.status}`)
-    const data = await ollamaRes.json()
-    const text = data.choices[0].message.content.trim()
-    if (!isWellFormedInsight(text, stats)) {
-      throw new Error(`pattern "${pattern.key}" produced a malformed/off-topic response`)
-    }
-    return text
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
 // Shared by insights_cache and chart_description_cache — both are the same
 // shape (id=1 singleton, facts_key, one value column, updated_at) with the
 // same "return early on a fingerprint match, else generate and upsert"
@@ -1172,94 +1096,6 @@ ORDER BY start_time
     res.json({ description: "Chart description unavailable." })
   }
 });
-
-// Curated by hand, not fetched from the web or generated by the model —
-// after a session of watching a 1.5B model mangle simple numbers, handing
-// it unstructured scraped text to summarize into a "tip" was a clear way to
-// reintroduce the exact hallucination risk we just spent an afternoon
-// removing. These are keyed to the same pattern names as INSIGHT_PATTERNS so
-// the "which situation is the student in" logic isn't duplicated.
-// Grounded in Dunlosky et al. (2013), "Improving Students' Learning With
-// Effective Learning Techniques" (Psychological Science in the Public
-// Interest, 14(1), 4-58) — the field's reference review, ranking 10 study
-// techniques by evidence strength — plus learningscientists.org and
-// retrievalpractice.org, which translate that same research into practical
-// advice. Practice testing and distributed practice are rated highest;
-// rereading/highlighting are rated low despite being the most commonly used,
-// which is why several tips gently redirect toward the stronger techniques.
-const DAILY_TIPS = {
-  decliningTrend: [
-    "Struggling to restart? Commit to just 10 minutes — momentum often takes over once you begin.",
-    "A short session today beats a long one tomorrow that never happens. Aim small and consistent.",
-    "Losing steam? Try low-effort retrieval practice: close your notes and jot down whatever you remember. It counts, and it rebuilds the habit.",
-  ],
-  productiveWindow: [
-    "Block your most productive hours in your calendar and treat them as non-negotiable, like a meeting.",
-    "Save your hardest material for your peak-focus window — easy review can wait for low-energy hours.",
-    "In a long focus block, interleave two related topics instead of drilling one — mixing them improves how well you tell them apart later.",
-  ],
-  weekOverWeek: [
-    "Momentum compounds — a good week often makes the next one easier. Keep the streak alive.",
-    "Small, consistent improvements beat occasional big pushes. Keep stacking good weeks.",
-    "This is what distributed practice looks like — spreading study across days works better than cramming it into one.",
-  ],
-  perfectWeek: [
-    "Great consistency! Try self-explanation: as you go, pause and explain out loud why each step follows from the last.",
-    "You're on a perfect streak — protect it, but don't be afraid to rest fully on your day off too.",
-    "With a routine this solid, elaborative interrogation pays off: for each fact, ask yourself \"why is this true?\" and try to answer it.",
-  ],
-  consistencyProjection: [
-    "You're close to a full week — even a 15-minute session on an off-day counts toward consistency.",
-    "Consistency beats intensity. A short daily habit compounds faster than sporadic marathon sessions.",
-    "Spreading sessions across more days (distributed practice) beats the same total time in fewer, longer ones — you're already set up for it.",
-  ],
-  goalConsistency: [
-    "Implementation intentions — deciding exactly when and where you'll study next — make you far more likely to actually follow through than a vague goal alone.",
-    "Break your goal into small milestones you can hit weekly. Progress toward a big goal is easiest to sustain when it's visible in small pieces.",
-    "Write your goal somewhere you'll see it daily — externalizing a goal measurably improves follow-through compared to just holding it in mind.",
-  ],
-  goalTopic: [
-    "Before switching topics, spend 2 minutes writing how what you just studied connects to your larger goal — it turns isolated facts into a plan.",
-    "Keep a running list of topics you've covered toward your goal — seeing the list grow is its own motivation, and it's a ready-made review checklist later.",
-    "When a topic feels disconnected from your goal, that's often a sign to zoom out — revisit why it matters before pushing further into the details.",
-  ],
-  weeklyShape: [
-    "Notice which day you consistently do your best work — that's a strong candidate for scheduling your hardest material every week, not just this one.",
-    "A weekday/weekend imbalance isn't a problem to fix by itself — it only matters if the lighter days are so light they break your streak.",
-    "If your week trails off toward the end, try front-loading a slightly harder session early — momentum from a strong start tends to carry through.",
-  ],
-  forecastProjection: [
-    "A projection based on your current pace is a floor, not a ceiling — small increases in frequency compound a lot over several weeks.",
-    "Working backward from a deadline: split the remaining time into weekly checkpoints so a slow week is caught early, not the night before.",
-    "If the projection looks tight, the highest-leverage change is usually consistency (studying most days) rather than longer individual sessions.",
-  ],
-  multiWeekTrend: [
-    "A multi-week decline is easier to catch — and reverse — early than a single bad week is to judge in isolation. Zoom out regularly.",
-    "If you're on a multi-week upswing, resist the urge to suddenly add much more — the trend itself, sustained, is the win worth protecting.",
-    "Reviewing your last few weeks periodically (not just today) helps you tell a real pattern apart from normal day-to-day noise.",
-  ],
-  usualTime: [
-    "Studying at the same time each day builds a habit loop — your brain starts to expect and prepare for it.",
-    "Start today's session by testing yourself on yesterday's material before moving on — that quick retrieval pass is worth more than rereading it.",
-  ],
-  noDataYet: [
-    "Getting started is the hardest part — a single 10-minute session today is enough to break the ice.",
-    "Tip: the Pomodoro technique (25 min focus, 5 min break) is a great way to ease into a new study habit.",
-    "From the start, test yourself instead of just rereading — practice testing is one of the two most well-supported study techniques in the research.",
-  ],
-  general: [
-    "Practice testing beats rereading: close your notes and try to recall the material before you check it — the research consistently ranks this as the single most effective study technique.",
-    "Distributed practice: the same total study time spread across several days beats one long cramming session, for almost any subject.",
-    "Interleaving: mix related topics or problem types in one session instead of blocking them separately — it feels harder but improves your ability to tell them apart later.",
-    "Elaborative interrogation: for any fact you're learning, ask yourself \"why is this true?\" and try to explain it — connecting new facts to reasons helps them stick.",
-    "Self-explanation: narrate your own reasoning as you work through a problem, out loud or in writing — it surfaces gaps before an exam does.",
-    "Highlighting and rereading feel productive but are rated among the weakest study techniques — swap time spent rereading for a quick self-test instead.",
-    "The keyword mnemonic — linking a new term to a vivid image or familiar word that sounds like it — is a fast way to lock in vocabulary or names.",
-    "For text-heavy material, try forming a mental image of what you're reading — imagery use is a small but real boost, especially for concrete content.",
-    "A short summary in your own words after each section helps — but pair it with self-testing later, since summarizing alone is a weaker technique on its own.",
-    "Take real breaks: stand up, look away from screens, and let your brain consolidate what you just learned.",
-  ],
-}
 
 // FNV-1a hash so the same day + category always picks the same tip (stable
 // all day, changes at midnight) without needing to store anything. A plain
