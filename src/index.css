@@ -86,7 +86,13 @@
   --muted-foreground: var(--color-ts-text-muted);
   --accent: var(--color-ts-border-strong);
   --accent-foreground: var(--color-ts-text-primary);
-  --destructive: #d9695f;
+  /* Darker and more saturated than a first pass (#d9695f) — that value only
+     differed from --color-ts-accent by hue (~18°) with nearly identical
+     lightness and an identical blue channel, so warm-shifting screen filters
+     (night mode, f.lux) that compress hue toward orange made "destructive"
+     and "accent" nearly indistinguishable. Lightness/saturation separation
+     survives those filters better than hue alone. */
+  --destructive: #c9463d;
   --border: var(--color-ts-border);
   --input: var(--color-ts-border);
   --ring: var(--color-ts-accent);
