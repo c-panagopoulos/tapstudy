@@ -5,6 +5,16 @@ const formatDate = (dateStr) => {
   return date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })
 }
 
+// Separate from formatDate on purpose - that one also drives the XAxis
+// ticks, where "preserveStartEnd" already fights to avoid overlapping
+// labels on narrow screens/wide ranges (30D/90D). Adding the weekday there
+// would make that crowding worse for no benefit; the tooltip only ever
+// shows one label at a time, so it can afford to be longer.
+const formatTooltipDate = (dateStr) => {
+  const date = new Date(dateStr)
+  return date.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
+}
+
 // Recharts' own auto ticks divide whatever the max happens to be into N
 // even steps — for a max like 2.2h that's 0, 0.6, 1.2, 1.8, 2.4, numbers
 // nobody actually thinks in. Stepping through a fixed list of "nice"
@@ -34,7 +44,7 @@ const ChartTooltip = ({ active, payload, label }) => {
       }}
     >
       <p style={{ color: 'var(--color-ts-text-muted)', margin: 0, marginBottom: 4 }}>
-        {formatDate(label)}
+        {formatTooltipDate(label)}
       </p>
       <p style={{ color: 'var(--color-ts-text-primary)', margin: 0 }}>
         Hours studied: <span style={{ color: 'var(--color-ts-accent)' }}>{payload[0].value.toFixed(1)}</span>
