@@ -229,8 +229,9 @@ const Dashboard = () => {
               }}
             />
             {readOnly ? (
-              <span className="text-[13px] font-medium px-3.5 py-[7px] rounded-lg bg-ts-surface border border-ts-border text-ts-text-secondary">
-                Live demo - read only
+              <span className="h-8 flex items-center whitespace-nowrap text-[13px] font-medium px-3.5 rounded-lg bg-ts-surface border border-ts-border text-ts-text-secondary">
+                <span className="sm:hidden">Read only</span>
+                <span className="hidden sm:inline">Live demo - read only</span>
               </span>
             ) : (
                 <FlipButton

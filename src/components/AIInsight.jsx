@@ -52,7 +52,7 @@ const AIInsight = ({ refreshToken }) => {
       {status === "ready" && !hasBroaderScope ? (
         <p className="shrink-0 text-xs text-ts-text-faint mb-1">Last 7 days</p>
       ) : null}
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 min-h-0 flex flex-col">
         {status === "loading" ? (
           <div className="flex-1 flex items-center justify-center gap-3">
             <p className="text-sm text-ts-text-secondary flex items-center gap-1.5">
@@ -75,7 +75,7 @@ const AIInsight = ({ refreshToken }) => {
             </p>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col xl:justify-center">
+          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto scrollbar-surface">
             {insights.map((text, i) => (
               <div key={i}>
                 {i > 0 ? <FadeDivider strong /> : null}
