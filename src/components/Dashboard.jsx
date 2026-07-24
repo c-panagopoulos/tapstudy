@@ -33,6 +33,7 @@ const Dashboard = () => {
   const [targetDate, setTargetDate] = useState("")
   const [currentTopic, setCurrentTopic] = useState("")
   const [readOnly, setReadOnly] = useState(false)
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [timezone, setTimezone] = useState('UTC')
   const [toastMessage, setToastMessage] = useState(null)
   const [toastVariant, setToastVariant] = useState("success")
@@ -105,6 +106,7 @@ const Dashboard = () => {
               ? "Too many requests - try again in a moment"
               : "Couldn't load your settings, try refreshing"
           )
+          setSettingsLoaded(true)
           return
         }
         const data = await res.json()
@@ -115,8 +117,10 @@ const Dashboard = () => {
         setCurrentTopic(data.currentTopic || "")
         setReadOnly(data.readOnly)
         setTimezone(data.timezone || 'UTC')
+        setSettingsLoaded(true)
       } catch {
         showError("Couldn't load your settings, try refreshing")
+        setSettingsLoaded(true)
       }
     }
     fetchSettings()
@@ -228,7 +232,9 @@ const Dashboard = () => {
                 setToastMessage("Settings saved")
               }}
             />
-            {readOnly ? (
+            {!settingsLoaded ? (
+              <span className="h-8 w-[88px] rounded-lg bg-ts-surface border border-ts-border animate-pulse" />
+            ) : readOnly ? (
               <span className="h-8 flex items-center whitespace-nowrap text-[13px] font-medium px-3.5 rounded-lg bg-ts-surface border border-ts-border text-ts-text-secondary">
                 <span className="sm:hidden">Read only</span>
                 <span className="hidden sm:inline">Live demo - read only</span>
