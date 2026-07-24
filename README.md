@@ -10,6 +10,20 @@ A self-hosted study session tracker triggered by an NFC tag: tap your phone
 on a tag on your desk to start a session, tap again to stop it. No app to
 open, no timer to remember to start.
 
+## Contents
+
+- [Why this exists](#why-this-exists)
+- [How it works](#how-it-works)
+- [Getting started](#getting-started)
+- [Architecture](#architecture)
+- [Making the AI insights actually trustworthy](#making-the-ai-insights-actually-trustworthy)
+- [Accessibility](#accessibility)
+- [Read-only demo mode](#read-only-demo-mode)
+- [Tech stack](#tech-stack)
+- [Running with Docker](#running-with-docker)
+- [Running locally without Docker](#running-locally-without-docker)
+- [Project structure](#project-structure)
+
 ## Why this exists
 
 I work an 8-hour day job and I'm learning to code on the side, which mostly
@@ -36,6 +50,42 @@ do that, so I built the tracker around it.
    goal - free-text goal, target date, current topic - which feeds two
    extra insight patterns tying your stats to what you're actually working
    toward, plus a pace projection once you're within reach of the deadline.
+
+## Getting started
+
+1. **Configure** (optional - every value has a working default)
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Edit `.env` if you want to change the port, timezone, daily targets, or
+   point at a bigger Ollama model - see `.env.example` for what each one
+   does.
+
+2. **Start it**
+
+   ```bash
+   docker compose up -d
+   ```
+
+   See [Running with Docker](#running-with-docker) below for what happens
+   on first run and how to move the image to another machine.
+
+3. **Program an NFC tag**
+
+   - Get a blank writable NFC tag - NTAG213/215/216 stickers are cheap and
+     widely available.
+   - Install a free NFC-writing app, e.g.
+     [NFC Tools](https://www.wakdev.com/en/apps/nfc-tools.html) (Android &
+     iOS).
+   - In the app: **Write → Add a record → URL/URI**, enter
+     `http://<host>:8080/scan` (your actual host/port, or your domain if
+     this is running behind Cloudflare) - then hold your phone against the
+     tag to write it.
+   - Stick the tag somewhere you'll actually tap it (your desk works well).
+     From then on, tapping an unlocked phone on it opens `/scan` directly -
+     no app to open first.
 
 ## Architecture
 
@@ -220,8 +270,9 @@ layer when actually renting a server for this:
   by default - kept small on purpose so this runs on modest self-hosted
   hardware out of the box; override with `OLLAMA_MODEL` in `.env` if your
   box has RAM to spare
-- **Deployment** - single Docker image (Postgres + Express + nginx),
-  shipped to a homelab server over Tailscale
+- **Deployment** - single Docker image (Postgres + Express + nginx), running
+  read-only on a Hetzner VPS behind Cloudflare for the public demo, and
+  read-write on a homelab server for daily use
 
 ## Running with Docker
 
@@ -272,7 +323,11 @@ without it.
 
 ```
 src/               React frontend (dashboard, scan page, components)
-backend/           Express API + Postgres access (backend/index.js)
+backend/           Express API + Postgres access
+  index.js           routes, rate limiting, insight-pattern definitions
+  db.js              Postgres pool + timestamp parsing
+  ollama.js          LLM prompt/generation + response validation
+  dailyTips.js       curated study-tip content
 docker/            entrypoint.sh, nginx.conf, schema.sql (single-image build)
 docker-compose.yml tapstudy + ollama services
 Dockerfile         multi-stage build → one image
