@@ -3,10 +3,6 @@ import { motion } from "motion/react"
 import { IconBulb } from "./icons"
 import { fadeUp } from "../lib/animations"
 
-// Fetched on mount and again whenever `refreshToken` changes (Dashboard
-// bumps it when a session finishes). Unlike AIInsight, this never calls the
-// LLM — the backend picks a curated tip deterministically (same tip all
-// day) — so there's no loading delay worth showing.
 const DailyTip = ({ refreshToken }) => {
   const [tip, setTip] = useState(null)
   const [rateLimited, setRateLimited] = useState(false)
@@ -15,10 +11,6 @@ const DailyTip = ({ refreshToken }) => {
     let cancelled = false
     fetch('/api/tips/daily')
       .then((res) => {
-        // Same shared LLM rate-limit budget as AIInsight — a 429 means we
-        // throttled ourselves, not that this feature is broken, so it gets
-        // a visible message instead of silently vanishing like other
-        // failures below.
         if (res.status === 429) {
           if (!cancelled) setRateLimited(true)
           return null
@@ -33,7 +25,6 @@ const DailyTip = ({ refreshToken }) => {
     return () => { cancelled = true }
   }, [refreshToken])
 
-  // Fail quietly, same as AIInsight — a missing tip shouldn't be noticeable.
   if (!tip && !rateLimited) return null
 
   return (

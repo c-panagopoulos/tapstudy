@@ -66,10 +66,6 @@ const Scan = () => {
     const doScan = async () => {
       try {
         const res = await fetch('/api/scan', { method: 'POST' })
-        // A 429 (rate limited) or 403 (read-only deployment) body isn't
-        // JSON — parsing it unconditionally would throw and land on the
-        // same generic "error" state as a real failure, telling whoever
-        // just tapped the tag nothing useful about what to do next.
         if (res.status === 429) return setStatus("rate-limited")
         if (!res.ok) return setStatus("error")
         const data = await res.json()
@@ -81,11 +77,6 @@ const Scan = () => {
     doScan()
   }, [])
 
-  // A successful tap has nothing more to do here once you've seen the
-  // confirmation — long enough to actually register the animation and
-  // read the text (~1s), short enough not to feel like a stuck page.
-  // Errors/rate-limits stay put instead, since there's a message worth
-  // reading and no obvious next screen to send you to.
   useEffect(() => {
     if (status !== "started" && status !== "stopped") return
     const timeout = setTimeout(() => navigate("/"), 1800)

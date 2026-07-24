@@ -10,19 +10,12 @@ import {
 } from "./animate-ui/components/radix/dialog"
 import { Button } from "./animate-ui/components/buttons/button"
 
-// datetime-local inputs need "YYYY-MM-DDTHH:mm" in the browser's local time
-// (no timezone suffix) — using the Date object's local getters here, not
-// toISOString (which is UTC), keeps this showing the same wall-clock time
-// the rest of the dashboard already displays for this session.
 const toLocalInputValue = (isoString) => {
   const d = new Date(isoString)
   const pad = (n) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-// One component owns both dialogs (edit + delete-confirm) for a single
-// session row, plus the hover-reveal trigger icons — kept together since
-// they share the same session prop and refresh callback.
 const SessionActions = ({ session, onChanged }) => {
   const [editOpen, setEditOpen] = useState(false)
   const [prevEditOpen, setPrevEditOpen] = useState(editOpen)
@@ -59,9 +52,6 @@ const SessionActions = ({ session, onChanged }) => {
           end_time: new Date(end).toISOString(),
         }),
       })
-      // Rate-limit (and other non-JSON) error responses don't have a JSON
-      // body — parsing one before checking res.ok would throw a raw
-      // SyntaxError and surface its cryptic text as the error message.
       if (!res.ok) {
         throw new Error(res.status === 429 ? "Too many requests - try again in a moment" : "save failed")
       }
@@ -112,8 +102,6 @@ const SessionActions = ({ session, onChanged }) => {
               <span className="text-sm text-ts-text-secondary">Start time</span>
               <input
                 type="datetime-local"
-                // en (no region) reads as US-style m/d/y in Chrome's native
-                // picker — en-GB gets d/m/y without changing the page lang.
                 lang="en-GB"
                 value={start}
                 onChange={(e) => setStart(e.target.value)}
@@ -133,12 +121,6 @@ const SessionActions = ({ session, onChanged }) => {
             {error ? <p className="text-sm text-red-400">{error}</p> : null}
           </div>
 
-          {/* DialogFooter defaults to flex-col-reverse below sm — full-
-              width stacked buttons on any phone, since a button's own
-              width is just its content otherwise. flex-row forces side by
-              side at every size, and flex-1 on each button splits the
-              footer evenly so they're the same width as each other
-              instead of "Cancel" being narrower than "Save changes". */}
           <DialogFooter className="flex-row justify-center gap-2">
             <Button
               variant="outline"

@@ -42,8 +42,6 @@ const Dashboard = () => {
   }
   const [leftColHeight, setLeftColHeight] = useState(null)
   const leftColRef = useRef(null)
-  // Persisted so the chart doesn't silently reset to 7D on every reload
-  // once someone has deliberately picked 30D/90D to look at a longer trend.
   const [chartRangeDays, setChartRangeDays] = useState(() => {
     const stored = Number(localStorage.getItem('tapstudy:chartRangeDays'))
     return [7, 30, 90].includes(stored) ? stored : 7
@@ -64,10 +62,6 @@ const Dashboard = () => {
   }, [])
 
   useEffect(() => {
-    // A failed poll (rate limited, brief network blip) should just be
-    // skipped, not wipe out already-loaded data — res.json() would throw on
-    // express-rate-limit's plain-text 429 body anyway, so check res.ok
-    // first rather than let that throw go uncaught.
     const fetchSessions = async () => {
       try {
         const res = await fetch('/api/sessions')
@@ -75,8 +69,8 @@ const Dashboard = () => {
         const data = await res.json()
         setSessions(data)
         setSessionsLoaded(true)
+      // eslint-disable-next-line no-empty
       } catch {
-        // keep showing whatever was last successfully loaded
       }
     }
     fetchSessions()
@@ -92,8 +86,8 @@ const Dashboard = () => {
         const data = await res.json()
         setDailyStats(data)
         setDailyStatsLoaded(true)
+      // eslint-disable-next-line no-empty
       } catch {
-        // keep showing whatever was last successfully loaded
       }
     }
     fetchDaily()
@@ -105,11 +99,6 @@ const Dashboard = () => {
     const fetchSettings = async () => {
       try {
         const res = await fetch('/api/settings')
-        // Unlike the sessions/dailyStats polls below, this effect only ever
-        // runs once (mount only, no setInterval) — a silent failure here
-        // isn't "wait for the next poll to recover", it's the defaults
-        // sticking for the rest of the visit. Worth a toast rather than
-        // leaving the user looking at a "0 minute goal" they never set.
         if (!res.ok) {
           showError(
             res.status === 429
@@ -145,18 +134,9 @@ const Dashboard = () => {
     session => new Date(session.start_time).toDateString() === new Date().toDateString()
   ).length
 
-  // Same action an NFC tap would trigger — toggles the open session — but
-  // fired directly from the dashboard instead of routing to /scan. Refetch
-  // right away so the button label/live indicator/list update immediately
-  // instead of waiting for the next 5s poll.
   const toggleSession = async () => {
     try {
       const scanRes = await fetch('/api/scan', { method: 'POST' })
-      // A failed scan means the toggle never actually happened server-side
-      // — say so, rather than leaving the button looking like it silently
-      // ignored the click (this is what abuse-testing the flip animation
-      // surfaced: rapid clicks blow through the rate limit, scan 429s, and
-      // with no feedback the button just looked stuck).
       if (!scanRes.ok) {
         showError(
           scanRes.status === 429
@@ -169,11 +149,6 @@ const Dashboard = () => {
         fetch('/api/sessions'),
         fetch(`/api/stats/daily?days=${chartRangeDays}`)
       ])
-      // The scan itself went through even if these follow-up refetches get
-      // rate limited — leave sessions/dailyStats as they are and let the
-      // next 5s poll (fetchSessions/fetchDaily above) pick up the real
-      // state once the limit window clears, instead of crashing on a
-      // non-JSON 429 body.
       if (sessionsRes.ok) setSessions(await sessionsRes.json())
       if (dailyRes.ok) setDailyStats(await dailyRes.json())
     } catch {
@@ -181,8 +156,6 @@ const Dashboard = () => {
     }
   }
 
-  // Passed to SessionActions so an edit/delete refreshes the list and every
-  // stat derived from it right away, same as toggleSession does above.
   const refreshAfterSessionEdit = async () => {
     try {
       const [sessionsRes, dailyRes] = await Promise.all([
@@ -191,27 +164,14 @@ const Dashboard = () => {
       ])
       if (sessionsRes.ok) setSessions(await sessionsRes.json())
       if (dailyRes.ok) setDailyStats(await dailyRes.json())
-      // Editing/deleting a session can change the facts behind the AI
-      // insights (e.g. fixing that forgotten 9-hour session) — bump the token
-      // so AIInsight refetches. The backend's own cache still no-ops this
-      // into an instant response if the edit didn't actually change anything
-      // the LLM sees.
       setInsightsToken((k) => k + 1)
+    // eslint-disable-next-line no-empty
     } catch {
-      // sessions/dailyStats just keep showing their last-known values
     }
   }
 
-  // Mirror the same "is a session running" signal that already drives the
-  // Sessions list and the Today stat card into the logo, instead of
-  // tracking session state separately.
   const [prevIsLive, setPrevIsLive] = useState(isLive)
   const [collapsing, setCollapsing] = useState(false)
-  // Bumped whenever a session just finished, and passed to AIInsight/
-  // DailyTip below as a prop their own effects depend on, so they refetch.
-  // Without this they'd keep showing whatever they loaded on the very
-  // first page load until a manual refresh, even though the stats behind
-  // them just changed.
   const [insightsToken, setInsightsToken] = useState(0)
   if (isLive !== prevIsLive) {
     setPrevIsLive(isLive)
@@ -222,10 +182,6 @@ const Dashboard = () => {
   }
   const logoStatus = collapsing ? "collapsing" : (isLive ? "live" : "idle")
 
-  // Stats update on the same interval as the sessions/dailyStats polling
-  // above (every 5s) — the daily-stats endpoint only counts finished
-  // sessions, so an in-progress session's elapsed time is added in here to
-  // keep Today/Weekly total/Streak/Daily goal moving while it's running.
   const liveMinutesToday = activeSession
     ? (now - new Date(activeSession.start_time).getTime()) / 60000
     : 0
@@ -254,12 +210,6 @@ const Dashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {/* Settings is always visible, even read-only - a visitor can
-                see what the daily goal / study goal actually are (the
-                AI insights already reference them) instead of the whole
-                panel just being unexplained. Only the start/stop toggle
-                (a real mutation with no meaningful "view-only" version)
-                gets replaced by the read-only badge below. */}
             <SettingsSheet
               readOnly={readOnly}
               dailyGoalMinutes={dailyGoalMinutes}
@@ -273,9 +223,6 @@ const Dashboard = () => {
                 setGoalText(data.goalText || "")
                 setTargetDate(data.targetDate || "")
                 setCurrentTopic(data.currentTopic || "")
-                // Goal/topic now feed the insight facts (unlike the
-                // numeric fields, which never have) — refetch so a saved
-                // goal shows up immediately instead of on next reload.
                 setInsightsToken((k) => k + 1)
                 setToastVariant("success")
                 setToastMessage("Settings saved")
@@ -291,15 +238,6 @@ const Dashboard = () => {
                   onClick={toggleSession}
                   className="text-[13px] font-medium hover:opacity-90 transition-opacity"
                 >
-                  {/* Background lives on each face, not the shared FlipButton
-                      wrapper — the two faces need different colors (accent
-                      vs. destructive) so the flip is actually visible, not
-                      just the same-colored button with different text.
-                      Shorter label below sm: "+ New session" wrapped to two
-                      lines on narrow phones, making this button taller than
-                      the fixed-height gear icon next to it and breaking
-                      their alignment — whitespace-nowrap alone would've
-                      just let it overflow instead of wrapping. */}
                   <FlipButtonFront className="px-3.5 py-[7px] rounded-lg bg-ts-accent text-ts-accent-text whitespace-nowrap">
                     <span className="sm:hidden">+ New</span>
                     <span className="hidden sm:inline">+ New session</span>
@@ -331,22 +269,6 @@ const Dashboard = () => {
           </motion.div>
 
           <motion.div variants={stagger(0.12)} ref={leftColRef} className="space-y-6">
-            {/* auto-fit instead of fixed md:/lg: column counts — those left
-                an awkward gap between breakpoints (foldables, tablets like
-                ~820-850px) where 3 columns stretched each of these 5 small
-                cards way wider than their content needs. auto-fit sizes
-                columns off actual available width at any viewport, and
-                since there are only ever 5 items, it can never produce more
-                than 5 columns regardless of screen size.
-                The 130px floor used to be tuned tight enough that ordinary
-                laptop widths (~1360-1440px, where the xl 3-column page
-                layout narrows this column to 550-700px) landed on exactly
-                4 of the 5 columns instead of all 5, leaving the last card
-                stranded alone with empty space beside it. 110px (plus the
-                280px, was 320px, sidebar columns above) keeps 5 columns
-                fitting in a single row across that whole common-laptop
-                range with room to spare, so the bad wraps below-5 just
-                don't come up in practice anymore. */}
             <motion.div
               variants={stagger(0.07)}
               className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3"
@@ -479,33 +401,16 @@ const Dashboard = () => {
                           <p className="text-sm text-ts-text-primary truncate">
                             {formatSessionTime(session.start_time, timezone)}
                           </p>
-                          <p className="text-xs text-ts-text-faint truncate">
+                          <p className={`text-xs truncate ${active ? "text-ts-accent" : "text-ts-text-faint"}`}>
                             {active ? "currently in progress" : "completed"}
                           </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="text-right">
-                          {active ? (
-                            // Same idea as the logo's own running animation
-                            // (TapRippleLogo), but that one sits on the far
-                            // side of the screen and is easy to miss — this
-                            // puts a matching ripple right where the eye
-                            // already is while scanning the session list.
-                            <span className="relative inline-flex h-2.5 w-2.5">
-                              <span className="sr-only">Live</span>
-                              <span
-                                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
-                                style={{ backgroundColor: 'var(--color-ts-success)' }}
-                              />
-                              <span
-                                className="relative inline-flex h-2.5 w-2.5 rounded-full"
-                                style={{ backgroundColor: 'var(--color-ts-success)' }}
-                              />
-                            </span>
-                          ) : (
+                          {active ? null : (
                             <>
-                              <p className="text-xs text-ts-text-muted font-mono">{duration || "–"}</p>
+                              <p className="text-sm text-ts-text-muted font-mono">{duration || "–"}</p>
                               <p className="text-xs text-ts-text-faint">duration</p>
                             </>
                           )}

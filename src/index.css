@@ -65,11 +65,6 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* shadcn/Animate UI components read these semantic tokens, not the ts-*
-   ones directly — mapped onto our existing dark palette (see @theme above)
-   so any component pulled from the registry matches tapstudy automatically
-   instead of shipping its own light theme. Same values in :root and .dark
-   since this app has no light mode to switch to. */
 :root,
 .dark {
   --background: var(--color-ts-bg);
@@ -86,12 +81,6 @@
   --muted-foreground: var(--color-ts-text-muted);
   --accent: var(--color-ts-border-strong);
   --accent-foreground: var(--color-ts-text-primary);
-  /* Darker and more saturated than a first pass (#d9695f) — that value only
-     differed from --color-ts-accent by hue (~18°) with nearly identical
-     lightness and an identical blue channel, so warm-shifting screen filters
-     (night mode, f.lux) that compress hue toward orange made "destructive"
-     and "accent" nearly indistinguishable. Lightness/saturation separation
-     survives those filters better than hue alone. */
   --destructive: #c9463d;
   --border: var(--color-ts-border);
   --input: var(--color-ts-border);
@@ -123,10 +112,6 @@
     @apply font-sans;
     scrollbar-width: thin;
     scrollbar-color: var(--color-ts-border-strong) var(--color-ts-bg);
-    /* No light theme anywhere in this app (see :root/.dark above) — without
-       this, native controls (the date/datetime-local calendar popups in
-       SettingsSheet and SessionActions) default to a light browser theme
-       that clashes with everything else. */
     color-scheme: dark;
   }
   html::-webkit-scrollbar {
@@ -141,9 +126,6 @@
   }
 }
 
-/* Shared by any scrollable area that sits inside a ts-surface card
-   (AnimatedList, SettingsSheet) — kept separate from the html rule above
-   since that one's track is ts-bg (the page), not ts-surface (a card). */
 @layer utilities {
   .scrollbar-surface {
     scrollbar-width: thin;

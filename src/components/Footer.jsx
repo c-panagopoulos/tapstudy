@@ -15,8 +15,6 @@ const LinkedInIcon = () => (
   </svg>
 )
 
-const buildTag = import.meta.env.VITE_BUILD_TAG
-
 const Footer = () => (
   <motion.div variants={fadeUp} className="flex flex-col gap-3">
     <FadeDivider />
@@ -46,11 +44,6 @@ const Footer = () => (
         </a>
       </div>
     </div>
-    {buildTag ? (
-      <p className="text-[10px] text-ts-text-faint text-center sm:text-left">
-        build {buildTag}
-      </p>
-    ) : null}
   </motion.div>
 )
 

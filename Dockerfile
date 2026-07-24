@@ -1,11 +1,6 @@
 # ---- frontend build ----
 FROM node:20-bookworm-slim AS frontend-build
 WORKDIR /app
-# BUILD_TAG is baked into the frontend at build time (see docker-compose.yml
-# build.args and scripts/deploy.sh) so the running app can show which build
-# is live — Footer.jsx reads it back out as import.meta.env.VITE_BUILD_TAG.
-ARG BUILD_TAG=dev
-ENV VITE_BUILD_TAG=$BUILD_TAG
 COPY package.json package-lock.json ./
 RUN npm install
 COPY index.html vite.config.js ./
@@ -37,11 +32,6 @@ COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 ENV PGDATA=/var/lib/postgresql/data
-# Without this, Express's default error handler sends the full stack trace
-# (internal file paths, library versions) back in the HTTP response body to
-# whoever triggered the error — verified by triggering one deliberately.
-# "production" here is just Express's dev/prod switch, unrelated to which
-# TapStudy deployment (homelab vs public demo) this image is running as.
 ENV NODE_ENV=production
 VOLUME ["/var/lib/postgresql/data"]
 EXPOSE 80

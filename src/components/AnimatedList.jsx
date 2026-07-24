@@ -66,10 +66,6 @@ const AnimatedList = ({
   useEffect(() => {
     if (!enableArrowNavigation) return
     const handleKeyDown = e => {
-      // Global by necessity (items aren't individually focusable), but only
-      // meant to refine an existing mouse-hover selection — without this
-      // guard it hijacked Tab/arrow keys sitewide even when nothing here
-      // was hovered, breaking normal keyboard navigation on the whole page.
       if (selectedIndex === -1) return
       if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
         e.preventDefault()
@@ -125,11 +121,6 @@ const AnimatedList = ({
         style={!displayScrollbar ? { scrollbarWidth: 'none' } : undefined}
       >
         {items.map((item, index) => (
-          // Divider is a sibling of AnimatedItem, not nested inside its own
-          // highlight box below — putting it inside meant hovering an item
-          // painted the hover background right over the divider above it,
-          // making the two visually merge instead of the divider reading
-          // as a neutral separator between rows.
           <div key={index}>
             {divider && index > 0 ? <FadeDivider strong className="mb-1" /> : null}
             <AnimatedItem

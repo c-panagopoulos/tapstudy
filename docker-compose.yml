@@ -2,8 +2,6 @@ services:
   tapstudy:
     build:
       context: .
-      args:
-        BUILD_TAG: ${BUILD_TAG:-dev}
     image: tapstudy:latest
     container_name: tapstudy
     restart: unless-stopped
@@ -20,10 +18,6 @@ services:
       TZ: ${TZ:-Europe/Athens}
     volumes:
       - tapstudy_pgdata:/var/lib/postgresql/data
-    # Caps so a spike (or an attack on a public-facing instance) can't take
-    # down the whole box, especially on a small rented VPS — plain
-    # `docker compose up` (not swarm) honors these directly, unlike
-    # `deploy.resources` which only applies under swarm mode.
     mem_limit: ${TAPSTUDY_MEM_LIMIT:-512m}
     cpus: ${TAPSTUDY_CPU_LIMIT:-1.0}
     depends_on:

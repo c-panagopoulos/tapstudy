@@ -2,15 +2,7 @@ import { useEffect, useRef } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { CheckCircle2, AlertCircle } from "lucide-react"
 
-// Simple auto-dismissing toast. Parent owns `message` (null = hidden) and
-// just needs to clear it via onDismiss when the timer fires — no need to
-// track visibility separately. `variant` only changes the icon/color, not
-// the layout — this is still the one shared toast, not two components.
 const Toast = ({ message, variant = "success", onDismiss }) => {
-  // Dashboard passes a new inline onDismiss on every render (it re-renders
-  // every ~5s from its own polling), so depending on it directly would
-  // restart this timer before it ever fires. Reading the latest callback
-  // through a ref lets the effect depend on `message` alone.
   const onDismissRef = useRef(onDismiss)
   useEffect(() => {
     onDismissRef.current = onDismiss

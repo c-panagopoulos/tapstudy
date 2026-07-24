@@ -6,16 +6,8 @@ import { IconSparkle } from "./icons"
 import { fadeUp } from "../lib/animations"
 import FadeDivider from "./FadeDivider"
 
-// These patterns describe more than "the last 7 days" (a month-long trend,
-// a future deadline) — showing the "Last 7 days" subtitle alongside one of
-// them would contradict the insight's own text, so it's hidden instead of
-// asserting a timeframe that isn't true for everything on the card.
 const BROADER_SCOPE_PATTERN_KEYS = ["multiWeekTrend", "forecastProjection"]
 
-// Fetched on mount and again whenever `refreshToken` changes (Dashboard
-// bumps it when a session finishes) — otherwise not polled, since this hits
-// a local LLM and we don't want to fire a generation on every 5s stats
-// refresh like the rest of the dashboard does.
 const AIInsight = ({ refreshToken }) => {
   const [insights, setInsights] = useState([])
   const [patternKeys, setPatternKeys] = useState([])
@@ -24,19 +16,9 @@ const AIInsight = ({ refreshToken }) => {
   useEffect(() => {
     let cancelled = false
     const fetchInsights = async () => {
-      // Only show the "thinking" skeleton before the very first successful
-      // load. A refetch (after a session stops) almost always hits the
-      // backend's cache and resolves in milliseconds — flashing to the
-      // loading skeleton and back for that brief a window read as a
-      // jarring flicker instead. Keep the previous insights on screen
-      // until the new ones (or an error/rate-limit state) are ready.
       setStatus((prev) => (prev === "ready" ? prev : "loading"))
       try {
         const res = await fetch('/api/insights')
-        // A 429 here is us throttling our own frontend (three components
-        // share one LLM rate limit budget, see backend/index.js), not
-        // Ollama being unavailable — worth telling the user, unlike a
-        // genuine failure which fails quietly below.
         if (res.status === 429) {
           if (!cancelled) setStatus("rate-limited")
           return
@@ -97,11 +79,6 @@ const AIInsight = ({ refreshToken }) => {
             {insights.map((text, i) => (
               <div key={i}>
                 {i > 0 ? <FadeDivider strong /> : null}
-                {/* py- (not pb-) so each row gets breathing room on both
-                    sides of the divider, not just below it — with only
-                    pb-3 before, rows sat flush against the divider above
-                    them, reading as cramped even with the extra vertical
-                    room this card has. */}
                 <div className="flex items-center gap-3 py-3">
                   <IconSparkle className="text-ts-accent shrink-0" size={16} />
                   <p className="text-sm text-ts-text-secondary">{text}</p>

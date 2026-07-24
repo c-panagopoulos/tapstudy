@@ -14,28 +14,10 @@ app.listen(port, '0.0.0.0', () => {
   console.log(`Listening on port ${port}`)
 })
 
-// nginx (docker/nginx.conf) always proxies to Express from localhost inside
-// the same container, so "trust the client-supplied X-Forwarded-For only
-// when the connecting peer is loopback" is both correct and safe here,
-// regardless of how many hops (e.g. Cloudflare) sit in front of nginx
-// itself — unlike a numeric trust-proxy setting, this doesn't depend on
-// guessing the exact hop count right.
 app.set('trust proxy', 'loopback')
 
-// Prefer Cloudflare's own header when present — it's Cloudflare's
-// guaranteed-accurate "this is the real visitor" value, not something a
-// client can spoof by hand the way an arbitrary X-Forwarded-For entry
-// theoretically could be. Falls back to req.ip (populated via the
-// trust-proxy setting above) for direct/non-Cloudflare access, e.g. the
-// homelab instance over Tailscale. Wrapped in ipKeyGenerator either way —
-// express-rate-limit requires it for IPv6 addresses (collapses to a /56
-// subnet so rotating within it can't trivially bypass the limit) and
-// refuses to start without it, throwing ERR_ERL_KEY_GEN_IPV6 otherwise.
 const clientIp = (req) => ipKeyGenerator(req.headers['cf-connecting-ip'] || req.ip)
 
-// General safety net on every /api/ route — generous enough that normal
-// dashboard polling (sessions/daily-stats every 5s) never gets close, but
-// enough to blunt a naive flood against a small VPS.
 const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 120,
@@ -44,15 +26,6 @@ const generalLimiter = rateLimit({
   legacyHeaders: false,
 })
 
-// Stricter limit for the LLM-touching routes specifically — even a cache
-// hit still costs a DB round trip, and a cache miss triggers a real Ollama
-// generation. Three separate components (AIInsight, DailyTip,
-// ChartDescription) each hit one of these routes on every mount and every
-// refreshToken bump, so a single page load is already 3 requests and a
-// handful of session stops/edits within a minute adds 3 more each — 15 was
-// tight enough that normal use tripped it (the whole insights box then
-// fails silently, see AIInsight.jsx's `status === "error"` guard). Sized
-// for several such bursts per minute while still capping sustained abuse.
 const llmLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 60,
@@ -62,36 +35,16 @@ const llmLimiter = rateLimit({
 })
 
 app.use('/api/', generalLimiter)
-// No cors() here on purpose — nginx (Docker) and Vite's dev-server proxy
-// (vite.config.js) both put the frontend and this API behind the exact
-// same origin in every setup this app runs under, so the app itself never
-// makes a cross-origin request. A wide-open cors() didn't help that (same-
-// origin requests work with or without it) — it only ever helped some
-// *other* site's JS read this API cross-origin, which is worth closing off.
 app.use(express.json());
 
-// Lets the same image run as a public, look-but-don't-touch demo (e.g. a
-// second deployment on a small VPS) alongside the real read-write instance
-// — set per-container via env var, so one Docker image serves both without
-// forking the codebase. Only applied to the specific mutating routes below,
-// never to GETs.
 const READ_ONLY = process.env.READ_ONLY === 'true'
 const blockIfReadOnly = (req, res, next) => {
   if (READ_ONLY) return res.status(403).json({ error: "this is a read-only demo" })
   next()
 }
 
-// Every "what calendar day is this" calculation (streaks, today/yesterday
-// totals, every insight pattern, the daily tip's stable index, the chart's
-// day buckets) is computed in this timezone. Defaults to the original
-// deployment's own — self-hosting this from elsewhere means overriding it,
-// otherwise sessions get bucketed into the wrong day from that user's
-// perspective.
 const APP_TIMEZONE = process.env.TZ || "Europe/Athens"
 
-// Self-healing for containers created before the settings table existed —
-// schema.sql only runs on a brand-new Postgres data dir, so this covers
-// anyone upgrading an already-running deployment without a manual migration.
 pool.query(`
 CREATE TABLE IF NOT EXISTS settings (
   id INTEGER PRIMARY KEY DEFAULT 1,
@@ -115,10 +68,6 @@ CREATE TABLE IF NOT EXISTS insights_cache (
 )
 `).catch((err) => console.error('[startup] failed to ensure insights_cache table:', err.message))
 
-// Separate from insights_cache on purpose — that table's columns are
-// NOT NULL and tied to the top-3 AI Insights list, a different concern from
-// this one (a single accessible chart description, always needed even when
-// weeklyShape didn't win a slot in the insights list itself).
 pool.query(`
 CREATE TABLE IF NOT EXISTS chart_description_cache (
   id INTEGER PRIMARY KEY DEFAULT 1,
@@ -135,14 +84,14 @@ app.post("/api/scan", blockIfReadOnly, async (req, res) => {
   );
 
   if (openSession.rows.length > 0) {
-    
+
     const id = openSession.rows[0].id;
     await pool.query("UPDATE sessions SET end_time = NOW() WHERE id = $1", [
       id,
     ]);
     res.json({ status: "stopped", id });
   } else {
-    
+
     const result = await pool.query(
       "INSERT INTO sessions (start_time) VALUES (NOW()) RETURNING *",
     );
@@ -151,10 +100,6 @@ app.post("/api/scan", blockIfReadOnly, async (req, res) => {
 });
 
 app.get("/api/sessions", async (req, res) => {
-  // Sub-minute sessions are near-always an accidental double-tap, not real
-  // study time — excluded here (and from every stats/insight query below)
-  // rather than at scan-time, since duration is only known once a session
-  // closes. Still-open sessions are always shown regardless of elapsed time.
   const result = await pool.query(`
 SELECT * FROM sessions
 WHERE end_time IS NULL OR EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
@@ -163,11 +108,6 @@ ORDER BY start_time DESC
   res.json(result.rows);
 });
 
-// sessions.id is a SERIAL (Postgres int4) — Number.isInteger(id) alone
-// passes for something like 100000000000000000000 (still a whole number
-// in JS's float representation), which then reaches the DB as an
-// out-of-range integer and throws a raw Postgres error instead of a clean
-// 400. Bounding against int4's actual range catches that before the query.
 const MAX_POSTGRES_INT4 = 2147483647;
 const isValidSessionId = (id) => Number.isInteger(id) && id > 0 && id <= MAX_POSTGRES_INT4;
 
@@ -206,23 +146,13 @@ app.delete("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
 
 const MAX_GOAL_TEXT_LENGTH = 200;
 const MAX_CURRENT_TOPIC_LENGTH = 100;
-const MAX_DAILY_MINUTES = 24 * 60; // a day is the only sane upper bound for a daily target — mirrors the frontend's own MAX_MINUTES, but the frontend clamp is trivially bypassed by calling the API directly, so it has to be enforced here too
+const MAX_DAILY_MINUTES = 24 * 60;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
-// C0/DEL control characters, excluding tab/newline/CR (those are fine in a
-// multi-line goal, and stripped entirely for the single-line topic below).
-// Postgres's text type rejects embedded NUL outright, throwing a raw DB
-// error instead of the clean 400 these fields should return for any bad
-// input — same reasoning as the calendar-date and id-range checks above.
 // eslint-disable-next-line no-control-regex -- intentional: detecting control chars is the point
 const HAS_DISALLOWED_CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
 // eslint-disable-next-line no-control-regex -- intentional: detecting control chars is the point
 const HAS_ANY_CONTROL_CHARS = /[\x00-\x1F\x7F]/;
 
-// DATE_ONLY_RE only checks digit shape — "2026-02-30" matches it fine and
-// would only fail later at the Postgres INSERT with a raw DB error instead
-// of a clean 400. Round-tripping through Date.UTC catches that: JS silently
-// normalizes an out-of-range day/month (Feb 30 → Mar 2), so comparing the
-// parsed components back against the input reveals the mismatch.
 const isValidCalendarDate = (dateStr) => {
   if (!DATE_ONLY_RE.test(dateStr)) return false;
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -235,10 +165,6 @@ app.get("/api/settings", async (req, res) => {
     "SELECT daily_goal_minutes, daily_minimum_minutes, goal_text, target_date::text, current_topic FROM settings WHERE id = 1"
   );
 
-  // First run: nothing saved yet, so seed the row from the env vars (or
-  // their fallback) and persist it — every request after this one reads
-  // straight from the DB, so the env vars stop mattering once this exists.
-  // Goal fields have no env-var equivalent — they stay NULL until set.
   if (result.rows.length === 0) {
     const dailyGoalMinutes = Number(process.env.DAILY_GOAL_MINUTES) || 120;
     const dailyMinimumMinutes = Number(process.env.DAILY_MINIMUM_MINUTES) || 20;
@@ -272,11 +198,6 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
     return res.status(400).json({ error: `dailyGoalMinutes and dailyMinimumMinutes must be between 0 and ${MAX_DAILY_MINUTES}` });
   }
 
-  // A field key missing from the body means "leave it as-is," not "clear
-  // it" — the current SettingsSheet always sends every field, but the API
-  // itself shouldn't silently wipe a saved goal just because some other
-  // client sends only the two numeric fields (the exact payload shape this
-  // endpoint accepted before goal memory existed).
   const current = await pool.query(
     "SELECT goal_text, target_date::text, current_topic FROM settings WHERE id = 1"
   );
@@ -311,9 +232,6 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
       targetDate = null;
     } else if (typeof req.body.targetDate !== "string" || !isValidCalendarDate(req.body.targetDate)) {
       return res.status(400).json({ error: "targetDate must be a real YYYY-MM-DD date string or null" });
-    // The frontend's <input min> is only a UI hint (a past date can still be
-    // typed in directly), so enforce it here too — a goal deadline that's
-    // already passed would just show a nonsensical negative days-left.
     } else if (req.body.targetDate < appDayKey(new Date())) {
       return res.status(400).json({ error: "targetDate can't be in the past" });
     } else {
@@ -333,30 +251,11 @@ app.post("/api/settings", blockIfReadOnly, async (req, res) => {
   res.json({ dailyGoalMinutes, dailyMinimumMinutes, goalText, targetDate, currentTopic });
 });
 
-// Allow-listed so the query string can't be used to ask for an arbitrary
-// interval — these three are the only ranges the chart toggle offers.
 const VALID_CHART_RANGES = [7, 30, 90]
 
 app.get("/api/stats/daily", async (req, res) => {
   const days = VALID_CHART_RANGES.includes(Number(req.query.days)) ? Number(req.query.days) : 7
 
-  // Zero-filled via generate_series so a day with no sessions still shows up
-  // as an empty bar instead of being skipped — otherwise the chart silently
-  // compresses a gap day out and mislabels an N-day span as "Last N days".
-  // APP_TIMEZONE is env-config, not user input, but bound as a parameter
-  // ($1::text) rather than string-interpolated anyway — AT TIME ZONE
-  // accepts any text expression, so there's no need for the literal form.
-  //
-  // s.start_time needs a *double* conversion, unlike NOW(): NOW() is
-  // already `timestamptz` (an absolute instant), so `NOW() AT TIME ZONE $1`
-  // correctly renders it as $1's local wall-clock time. s.start_time is a
-  // naive `timestamp` column that stores UTC wall-clock digits (see
-  // schema.sql) — `s.start_time AT TIME ZONE $1` alone would instead
-  // *misinterpret* those UTC digits as if they were already $1-local and
-  // shift them the wrong way, silently misbucketing any session within
-  // ~3 hours of UTC midnight into the wrong calendar day. Explicitly
-  // tagging it as UTC first (`AT TIME ZONE 'UTC'`, producing a real
-  // timestamptz) before converting to $1 is the correct two-step form.
   const result = await pool.query(`
 SELECT
   TO_CHAR(d::date, 'YYYY-MM-DD') AS day,
@@ -378,8 +277,6 @@ ORDER BY d
 
 const appDayKey = (date) => date.toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE })
 
-// Hour-of-day as a decimal (e.g. 18:30 -> 18.5), so "average start time"
-// across several sessions is a plain arithmetic mean.
 const appHourDecimal = (date) => {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: APP_TIMEZONE, hour: '2-digit', minute: '2-digit', hour12: false
@@ -395,12 +292,6 @@ const formatHourDecimal = (hourDecimal) => {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
-// Prose-friendly duration formatting for insight text — same "Xh Ym" / "Ym"
-// scheme as formatHoursMinutes on the frontend (src/lib/format.js), so a
-// duration reads the same in an AI insight as it does in the stat cards
-// right next to it, and a multi-hour session never shows up as an odd
-// "578 minutes". Pre-formatted here for the same reason every other number
-// is precomputed: the model only ever copies a string, never converts one.
 const formatMinutesForProse = (minutes) => {
   const totalMinutes = Math.round(minutes)
   const h = Math.floor(totalMinutes / 60)
@@ -409,9 +300,6 @@ const formatMinutesForProse = (minutes) => {
   return `${h}h ${m}m`
 }
 
-// Pulls raw sessions (not the daily-aggregated view /api/stats/daily uses)
-// so we can look at time-of-day and session length, and compares this
-// 7-day window against the previous one for a week-over-week read.
 const buildInsightFacts = (sessions) => {
   const today = appDayKey(new Date())
   const todayDate = new Date(`${today}T00:00:00Z`)
@@ -420,17 +308,8 @@ const buildInsightFacts = (sessions) => {
     d.setUTCDate(d.getUTCDate() - n)
     return d
   }
-  const currentWeekStart = daysAgo(6)   // today + 6 days back = a 7-day window
+  const currentWeekStart = daysAgo(6)
 
-  // 4 rolling 7-day buckets — bucket 0 is this week, bucket 3 is the oldest
-  // (22-28 days back). Which bucket a session falls into is just "how many
-  // full 7-day blocks back is it," which reproduces the old two-bucket
-  // current/previous-week split exactly at bucket 0/1 (verified against the
-  // same boundaries: previousWeekStart was daysAgo(13), previousWeekEnd was
-  // currentWeekStart — daysAgo(13) is 1.857 weeks back, floors to bucket 1;
-  // daysAgo(7) floors to exactly bucket 1 too, matching the old exclusive
-  // upper bound). Only bucket 0 needs durations/startHours — the others only
-  // ever feed a consistency (active-days) trend, not a time total.
   const weekBuckets = [
     { days: new Set(), durations: [], startHours: [] },
     { days: new Set() },
@@ -460,12 +339,6 @@ const buildInsightFacts = (sessions) => {
   const activeDays = currentWeek.days.size
   const prevActiveDays = weekBuckets[1].days.size
 
-  // Consistency percentages should be "active days out of days the app was
-  // actually in use," not always out of 7 — a brand-new tracker started
-  // 3 days ago hasn't "missed" the 4 days before it existed. Only shrink the
-  // window when there's no session earlier than currentWeekStart to prove
-  // the app was already running before this window began; once any history
-  // predates the window, it's a fully real 7-day window again.
   const hasEarlierHistory = sessions.some((s) => {
     const d = new Date(`${appDayKey(new Date(s.start_time))}T00:00:00Z`)
     return d < currentWeekStart
@@ -481,17 +354,11 @@ const buildInsightFacts = (sessions) => {
   const avgStartHour = avg(currentWeek.startHours)
   const avgSessionMinutes = avg(currentWeek.durations)
 
-  // Last 3 days, most-recent-last, to spot a declining trend. "Today" may
-  // legitimately be low just because the day isn't over — that's fine, the
-  // nudge ("even 20 minutes keeps it going") still makes sense either way.
   const twoDaysAgoMinutes = dailyTotals.get(appDayKey(daysAgo(2))) || 0
   const yesterdayMinutes = dailyTotals.get(appDayKey(daysAgo(1))) || 0
   const todayMinutes = dailyTotals.get(today) || 0
   const decliningTrend = twoDaysAgoMinutes > 0 && twoDaysAgoMinutes > yesterdayMinutes && yesterdayMinutes > todayMinutes
 
-  // A "productive window" only means something if several long sessions
-  // (60+ min) cluster into a tight few-hour range — with fewer than 2 or a
-  // spread wider than 4 hours, there's no real pattern to report.
   const longHours = currentWeek.durations
     .map((dur, i) => (dur >= 60 ? currentWeek.startHours[i] : null))
     .filter((h) => h !== null)
@@ -506,10 +373,6 @@ const buildInsightFacts = (sessions) => {
     }
   }
 
-  // "Shape of the week": which day peaked, whether the week trended up or
-  // down within itself, and how weekday vs weekend time compares. Walking
-  // daysAgo(0..windowDays-1) (not just dailyTotals' existing keys) so days
-  // with zero activity still count as 0 rather than being silently skipped.
   const DOW_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
   const weekDayEntries = []
   for (let n = 0; n < windowDays; n++) {
@@ -519,10 +382,6 @@ const buildInsightFacts = (sessions) => {
   const peakEntry = weekDayEntries.reduce((best, e) => (e.total > best.total ? e : best), weekDayEntries[0])
   const peakDay = peakEntry.total > 0 ? DOW_NAMES[peakEntry.dow] : null
 
-  // weekDayEntries[0] is today, walking backwards — reverse to chronological
-  // order before splitting into an older/newer half, so "trend" reads the
-  // way a person would (did the week start slow and build up, or the
-  // opposite), not backwards.
   const chronoDays = [...weekDayEntries].reverse()
   const halfLen = Math.floor(chronoDays.length / 2)
   const olderHalf = chronoDays.slice(0, halfLen)
@@ -544,10 +403,6 @@ const buildInsightFacts = (sessions) => {
   const weekdayAvgDuration = formatMinutesForProse(avgByDayType(false))
   const weekendAvgDuration = formatMinutesForProse(avgByDayType(true))
 
-  // Multi-week trend: same active-days-per-week metric weekOverWeek already
-  // uses (not total minutes), just extended from 2 weeks to 4. Requires real
-  // history in the two oldest buckets before claiming a "trend" at all —
-  // gated via weeksOfHistory in the pattern's applies(), not here.
   const weeksOfHistory = weekBuckets.filter((b) => b.days.size > 0).length
   const weekConsistencyPct = weekBuckets.map((b) => Math.round((b.days.size / 7) * 100))
   const olderWeeksAvg = (weekConsistencyPct[2] + weekConsistencyPct[3]) / 2
@@ -558,11 +413,6 @@ const buildInsightFacts = (sessions) => {
   const earlierWeeksConsistencyPct = Math.round(olderWeeksAvg)
   const recentWeeksConsistencyPct = Math.round(newerWeeksAvg)
 
-  // Plain JSON handed straight to the model — see the few-shot prompt below.
-  // Every derived number (percentages, deltas, the "one more day" projection)
-  // is pre-computed here, never left for the model to add/subtract itself —
-  // small models are unreliable at arithmetic, so it should only ever need
-  // to copy a number, never compute one.
   const consistencyPct = Math.round((activeDays / windowDays) * 100)
   const prevConsistencyPct = Math.round((prevActiveDays / 7) * 100)
   return {
@@ -602,9 +452,6 @@ const buildInsightFacts = (sessions) => {
   }
 }
 
-// Goal fields live in the settings table, not in sessions — buildInsightFacts
-// stays session-only, this merges the two for callers that need both
-// (/api/insights and /api/tips/daily, which share the same pattern matching).
 const buildFactsWithGoal = async (sessions) => {
   const settingsResult = await pool.query(
     "SELECT goal_text, current_topic, target_date::text FROM settings WHERE id = 1"
@@ -612,10 +459,6 @@ const buildFactsWithGoal = async (sessions) => {
   const facts = buildInsightFacts(sessions)
   const targetDate = settingsResult.rows[0]?.target_date ?? null
 
-  // Projection is only meaningful for a real, still-upcoming date — a past
-  // or missing target_date just leaves these null, which forecastProjection's
-  // applies() checks for. avgMinutesPerDay reuses the already-computed
-  // weekly total/window rather than re-deriving an average from scratch.
   let daysRemaining = null
   let projectedTotalDuration = null
   let targetDateFormatted = null
@@ -643,12 +486,6 @@ const buildFactsWithGoal = async (sessions) => {
   }
 }
 
-// Pulled out to a named reference (rather than left inline in
-// INSIGHT_PATTERNS) because /api/insights/chart-description also reuses it
-// directly — a runtime `INSIGHT_PATTERNS.find(p => p.key === "weeklyShape")`
-// would silently break if this pattern were ever renamed while refactoring
-// the insights list, degrading every chart description with no compile-time
-// signal.
 const weeklyShapePattern = {
   key: "weeklyShape",
   category: "pattern",
@@ -673,12 +510,6 @@ const weeklyShapePattern = {
   ],
 }
 
-// Each pattern gets its own tiny, focused prompt (own example, own minimal
-// slice of the facts) instead of one prompt listing everything and asking
-// the model to pick — handing it several numbers at once and asking it to
-// choose is exactly what caused it to blend or mis-attribute values in
-// earlier testing. One clear question per call, asked several times, is
-// slower but far more reliable at this model size.
 const INSIGHT_PATTERNS = [
   {
     key: "decliningTrend",
@@ -688,20 +519,6 @@ const INSIGHT_PATTERNS = [
       twoDaysAgo: f.twoDaysAgoDuration, yesterday: f.yesterdayDuration,
       today: f.todayDuration, totalDrop: f.totalDropDuration, suggestedMinutes: f.suggestedMinutes,
     }),
-    // Two examples here on purpose: the first "...→ 0" case is clean enough
-    // that a single example wasn't enough to stop the model from mangling a
-    // messier real one (it said today's number was an "improvement" when it
-    // was actually a third straight drop) — a second, non-zero-ending
-    // example reinforces reading all three numbers as one declining run.
-    // totalDrop is pre-computed and handed to it directly: telling the
-    // model "don't do arithmetic" wasn't enough on its own — it kept stating
-    // a "dropped by X minutes" summary anyway and got the subtraction wrong.
-    // Giving it the real value and showing it used correctly in both
-    // examples stops it from computing (and mis-computing) its own. The
-    // second example is deliberately hour-scale (not just >60 minutes but a
-    // realistic "forgot to tap out" case) — a single sub-hour example wasn't
-    // enough to stop the model from reverting to raw minutes once a number
-    // crossed 60.
     examples: [
       {
         stats: { twoDaysAgo: "1h 30m", yesterday: "45m", today: "0m", totalDrop: "1h 30m", suggestedMinutes: 20 },
@@ -735,10 +552,6 @@ const INSIGHT_PATTERNS = [
   {
     key: "goalConsistency",
     category: "goal",
-    // goalText comes from the settings table (see /api/insights), not from
-    // buildInsightFacts — merged into facts before pattern matching. Only
-    // fires once there's at least one active day so it never opens with "0%
-    // toward your goal" on a brand-new tracker.
     applies: (f) => !!f.goalText && f.activeDays > 0,
     factsFor: (f) => ({ goalText: f.goalText, consistencyPct: f.consistencyPct }),
     examples: [
@@ -751,10 +564,6 @@ const INSIGHT_PATTERNS = [
         insight: "Only 29% of days this week included time toward \"Get comfortable with React hooks\" — even a short session tomorrow helps keep it moving.",
       },
       {
-        // A third, mid-range example — with only a high and a low example,
-        // the model sometimes reverted to reading consistencyPct as "percent
-        // of the way to the goal" instead of "percent of days" for values in
-        // between (e.g. reported 71% as goal completion, not day coverage).
         stats: { goalText: "Finish the React course", consistencyPct: 71 },
         insight: "You studied on 71% of days this week while working toward \"Finish the React course\" — a strong, sustainable pace.",
       },
@@ -794,9 +603,6 @@ const INSIGHT_PATTERNS = [
   {
     key: "perfectWeek",
     category: "progress",
-    // windowDays >= 4 so a brand-new tracker's first 1-2 days can't call
-    // themselves a "perfect streak" — the window shrinks to actual days of
-    // use (see windowDays above), so this only fires once that's meaningful.
     applies: (f) => f.activeDays === f.windowDays && f.windowDays >= 4,
     factsFor: (f) => ({
       windowDays: f.windowDays, avgSessionDuration: f.avgSessionDuration, avgStartTime: f.avgStartTime,
@@ -815,9 +621,6 @@ const INSIGHT_PATTERNS = [
   {
     key: "consistencyProjection",
     category: "progress",
-    // windowDays (not always 7) shrinks to actual days of app use for a
-    // brand-new tracker — see windowDays above — so a 3-day-old app doesn't
-    // get told it "missed" days before it existed.
     applies: (f) => f.windowDays >= 2 && f.activeDays >= 1 && f.activeDays < f.windowDays,
     factsFor: (f) => ({
       activeDays: f.activeDays, windowDays: f.windowDays,
@@ -885,19 +688,6 @@ const INSIGHT_PATTERNS = [
   {
     key: "multiWeekTrend",
     category: "trend",
-    // A single trendDirection label read as too generic/low-value in
-    // practice ("showing positive growth" — no actual numbers) — the two
-    // period percentages give the model something concrete to anchor on,
-    // same "give it real numbers, pre-decide the direction" approach as
-    // decliningTrend, while trendDirection still prevents it from having to
-    // work out for itself whether earlier > recent means rising or falling.
-    // Requires all 4 weeks (not just 3), not 2 — a bucket with zero active
-    // days could mean "genuinely inactive that week" (fine to average in)
-    // or "the tracker didn't exist yet that far back" (not real data), and
-    // there's no way to tell those apart from weeksOfHistory alone. Only
-    // firing when every week has at least one session sidesteps the
-    // ambiguity entirely, same caution buildInsightFacts already applies to
-    // the current week via windowDays/hasEarlierHistory.
     applies: (f) => f.weeksOfHistory === 4,
     factsFor: (f) => ({
       trendDirection: f.multiWeekTrendDirection,
@@ -922,7 +712,7 @@ const INSIGHT_PATTERNS = [
   {
     key: "weeklySummary",
     category: "fallback",
-    applies: (f) => f.sessionCount > 0, // guaranteed filler, but noDataYet covers the zero case better
+    applies: (f) => f.sessionCount > 0,
     factsFor: (f) => ({ activeDays: f.activeDays, weeklyTotalDuration: f.weeklyTotalDuration }),
     examples: [
       {
@@ -937,15 +727,6 @@ const INSIGHT_PATTERNS = [
   },
 ]
 
-// Picks up to 3 patterns for /api/insights, guaranteeing variety instead of
-// pure array-position priority — a plain "first 3 that match" let a couple
-// of high-priority categories (e.g. goal) fill every slot on any day they
-// applied, starving everything else. Round 0 takes at most one match per
-// category, walking categories in priority order; only if that still isn't
-// enough (some categories didn't match at all today) do later rounds allow
-// a 2nd/3rd match from an already-covered category, so 3 slots still get
-// filled whenever enough patterns match somewhere, just never at the cost
-// of variety when variety is actually available.
 const INSIGHT_CATEGORY_ORDER = ["goal", "trend", "pattern", "progress", "fallback"]
 const selectInsightPatterns = (facts) => {
   const matchesByCategory = Object.fromEntries(
@@ -963,19 +744,11 @@ const selectInsightPatterns = (facts) => {
       const candidate = matchesByCategory[category][round]
       if (candidate) selected.push(candidate)
     }
-    if (selected.length === before) break // nothing left anywhere, stop looping
+    if (selected.length === before) break
   }
   return selected
 }
 
-// Shared by insights_cache and chart_description_cache — both are the same
-// shape (id=1 singleton, facts_key, one value column, updated_at) with the
-// same "return early on a fingerprint match, else generate and upsert"
-// flow; only the value column's type/serialization and the generation
-// logic itself differ per caller. tableName/valueColumn are always our own
-// hardcoded literals, never user input, so string-interpolating them into
-// the query is safe despite not being parameterized (identifiers can't be
-// bound params anyway).
 const getCachedOrGenerate = async (tableName, valueColumn, factsKey, generateFn, { serialize = (v) => v } = {}) => {
   const cached = await pool.query(
     `SELECT facts_key, ${valueColumn} AS value FROM ${tableName} WHERE id = 1`
@@ -1008,24 +781,13 @@ ORDER BY start_time
     const facts = await buildFactsWithGoal(sessionsResult.rows)
     const patterns = selectInsightPatterns(facts)
 
-    // Fingerprint of exactly what would be sent to the LLM — same patterns,
-    // same facts, same day rollover included (today's numbers shift the
-    // facts even with no new sessions). If this matches last time's, the
-    // model would only ever regenerate the same text (temperature: 0), so
-    // skip the ~10s round trip entirely and serve the cached copy.
     const factsKey = JSON.stringify(
       patterns.map((p) => ({ key: p.key, stats: p.factsFor(facts) }))
     )
 
-    // patterns (and therefore patternKeys) is derived fresh from facts on
-    // every request regardless of the cache hit below — only the generated
-    // insight text itself is what gets cached.
     const patternKeys = patterns.map((p) => p.key)
 
     const insights = await getCachedOrGenerate("insights_cache", "insights", factsKey, async () => {
-      // Sequential, not Promise.all — Ollama processes one request at a
-      // time by default, so calls would queue up regardless; sequential
-      // keeps the logic (and any one failure) easy to reason about.
       const results = []
       for (const pattern of patterns) {
         try {
@@ -1045,20 +807,11 @@ ORDER BY start_time
   }
 });
 
-// Pure JS, no LLM — the safety net for /api/insights/chart-description below.
-// This is accessibility content (the only way a screen reader user gets
-// anything from the chart), so it must never come back empty just because
-// Ollama is slow or down.
 const buildChartDescriptionFallback = (f) =>
   f.peakDay === null
     ? "No study time recorded in this period yet."
     : `Bar chart showing study time per day. Your busiest day was ${f.peakDay}, with a ${f.trendDirection} trend this week — averaging ${f.weekendAvgDuration} on weekends and ${f.weekdayAvgDuration} on weekdays.`
 
-// Screen-reader-only description of the "Study time per day" chart, wired
-// via aria-describedby on the frontend. Reuses the weeklyShape pattern's
-// own facts/examples instead of a new prompt — same facts a sighted user
-// already sees represented visually in the bar chart, just spoken. Scoped
-// to the 7-day view only (see ChartDescription.jsx for the 30D/90D case).
 app.get("/api/insights/chart-description", llmLimiter, async (req, res) => {
   try {
     const sessionsResult = await pool.query(`
@@ -1084,8 +837,6 @@ ORDER BY start_time
         () => generateOneInsight(weeklyShapePattern, facts)
       )
     } catch (err) {
-      // Not cached on purpose — a transient LLM failure shouldn't lock the
-      // next request into the fallback once Ollama recovers.
       console.error("[/api/insights/chart-description] LLM failed, using fallback:", err.message)
       description = buildChartDescriptionFallback(facts)
     }
@@ -1097,12 +848,6 @@ ORDER BY start_time
   }
 });
 
-// FNV-1a hash so the same day + category always picks the same tip (stable
-// all day, changes at midnight) without needing to store anything. A plain
-// `hash*31 + charCode` mixes poorly for strings that differ by one
-// incrementing digit (i.e. consecutive dates) — it produced a repeating
-// 0,7,0,7,... pattern across real day-by-day testing. FNV-1a's per-byte
-// XOR-then-multiply avoids that.
 const pickStableIndex = (seed, length) => {
   let hash = 0x811c9dc5
   for (let i = 0; i < seed.length; i++) {
@@ -1124,9 +869,6 @@ ORDER BY start_time
     `);
     const facts = await buildFactsWithGoal(sessionsResult.rows)
 
-    // Same "which situation is the student in" check INSIGHT_PATTERNS uses,
-    // minus weeklySummary (a stats recap, not a study technique) — falls
-    // through to the always-available general pool if nothing specific fits.
     const matched = INSIGHT_PATTERNS.find((p) => p.key !== "weeklySummary" && p.applies(facts))
     const category = matched ? matched.key : "general"
     const pool_ = DAILY_TIPS[category]?.length ? DAILY_TIPS[category] : DAILY_TIPS.general
@@ -1140,15 +882,6 @@ ORDER BY start_time
   }
 });
 
-// Catches everything the routes above don't handle themselves — mainly
-// unexpected DB errors from the core CRUD routes, which have no try/catch
-// of their own and rely on Express 5's automatic forwarding of rejected
-// promises to error-handling middleware like this one. Logs the real
-// error server-side (still visible in `docker logs`) but only ever sends
-// a generic message to the client — Express's own default handler would
-// otherwise leak the full stack trace (file paths, library internals) in
-// the response body, which NODE_ENV=production alone doesn't prevent once
-// a custom error handler like this is registered.
 app.use((err, req, res, next) => {
   console.error(`[${req.method} ${req.path}] unhandled error:`, err.stack)
   if (res.headersSent) return next(err)

@@ -39,14 +39,6 @@ echo "[entrypoint] Starting nginx"
 nginx -g "daemon off;" &
 NGINX_PID=$!
 
-# Pulls the configured model over Ollama's HTTP API (no `docker exec`
-# needed — `docker compose up -d` alone is enough for a first run) and then
-# nudges it into memory, in the background, instead of making the first
-# real user wait for either. Retries because the ollama container may still
-# be starting when we get here; a slow/first-time pull itself isn't retried
-# mid-download, the request just blocks until Ollama finishes or errors,
-# since stream:false waits for the whole response. Uses node's built-in
-# fetch instead of curl so we don't need to install anything extra.
 (
   for i in $(seq 1 30); do
     node -e '

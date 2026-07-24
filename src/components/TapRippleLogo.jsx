@@ -1,32 +1,11 @@
 import { useEffect } from "react";
 
-/**
- * TapRippleLogo
- *
- * The TapStudy mark: a center dot with two concentric rings, echoing an
- * NFC tap. Doubles as the app's loading/status indicator.
- *
- * States:
- *  - idle:      rings sit still and faint (default / no active session)
- *  - live:      rings pulse outward on a loop (session in progress)
- *  - collapsing: one-shot ripple that settles back to idle (session just ended)
- *
- * Usage:
- *   <TapRippleLogo status="idle" />
- *   <TapRippleLogo status="live" />
- *   <TapRippleLogo status="collapsing" onCollapseEnd={() => setStatus('idle')} />
- */
 export default function TapRippleLogo({
   status = "idle",
   size = 32,
   accent = "#e8935f",
   onCollapseEnd,
 }) {
-  // No local mirror of `status` needed — the one caller that uses
-  // "collapsing" (Dashboard.jsx) already flips its own state back via
-  // onCollapseEnd once the ripple finishes, which flows straight back down
-  // as a new `status` prop. This effect's only job is firing that callback
-  // after the animation's actual duration.
   useEffect(() => {
     if (status !== "collapsing") return;
     const t = setTimeout(() => onCollapseEnd?.(), 700);
@@ -86,7 +65,6 @@ export default function TapRippleLogo({
           height: 88%;
         }
 
-        /* idle: rings visible but static and faint */
         .tap-ripple--idle .tap-ripple__ring--inner {
           opacity: 0.55;
         }
@@ -94,7 +72,6 @@ export default function TapRippleLogo({
           opacity: 0.28;
         }
 
-        /* live: rings loop outward continuously, dot pulses gently */
         .tap-ripple--live .tap-ripple__ring--inner {
           animation: tap-ripple-expand 1.8s ease-out infinite;
         }
@@ -105,8 +82,10 @@ export default function TapRippleLogo({
         .tap-ripple--live .tap-ripple__dot {
           animation: tap-ripple-pulse 1.8s ease-in-out infinite;
         }
+        .tap-ripple--live {
+          animation: tap-ripple-glow 1.8s ease-in-out infinite;
+        }
 
-        /* collapsing: one ripple burst outward then everything settles */
         .tap-ripple--collapsing .tap-ripple__ring--inner,
         .tap-ripple--collapsing .tap-ripple__ring--outer {
           animation: tap-ripple-collapse 0.7s ease-out forwards;
@@ -131,6 +110,11 @@ export default function TapRippleLogo({
         @keyframes tap-ripple-pulse {
           0%, 100% { transform: scale(1); }
           50% { transform: scale(1.15); }
+        }
+
+        @keyframes tap-ripple-glow {
+          0%, 100% { filter: drop-shadow(0 0 2px var(--accent)); }
+          50% { filter: drop-shadow(0 0 9px var(--accent)); }
         }
 
         @keyframes tap-ripple-collapse {
@@ -158,7 +142,8 @@ export default function TapRippleLogo({
 
         @media (prefers-reduced-motion: reduce) {
           .tap-ripple__ring,
-          .tap-ripple__dot {
+          .tap-ripple__dot,
+          .tap-ripple--live {
             animation: none !important;
           }
           .tap-ripple--idle .tap-ripple__ring--inner { opacity: 0.55; }

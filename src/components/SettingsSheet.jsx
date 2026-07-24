@@ -11,30 +11,21 @@ import {
 } from "./animate-ui/components/radix/sheet"
 import { Button } from "./animate-ui/components/buttons/button"
 
-const MAX_MINUTES = 24 * 60 // a day is the only sane upper bound for a daily target
+const MAX_MINUTES = 24 * 60
 const MAX_GOAL_LENGTH = 200
 const MAX_TOPIC_LENGTH = 100
 
-// Digits only, clamped to 24h — keeps state always valid so there's nothing
-// to reject at save time, rather than accepting bad input and erroring later.
 const sanitizeMinutes = (raw) => {
   const digits = raw.replace(/\D/g, "")
   if (digits === "") return ""
   return String(Math.min(MAX_MINUTES, Number(digits)))
 }
 
-// <input type="date">'s value/min are always "YYYY-MM-DD" regardless of
-// locale — using the Date object's local getters (not toISOString, which is
-// UTC) keeps "today" meaning the day it actually is wherever this form is
-// being filled out, same reasoning as SessionActions' toLocalInputValue.
 const toDateInputValue = (date) => {
   const pad = (n) => String(n).padStart(2, "0")
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 const todayDateValue = () => toDateInputValue(new Date())
-// No goal date set yet gets a one-week-out suggestion instead of a blank
-// field — a starting point to adjust rather than an empty picker, since
-// most goals have *some* rough deadline in mind.
 const defaultTargetDateValue = () => {
   const d = new Date()
   d.setDate(d.getDate() + 7)
@@ -49,9 +40,6 @@ const textInputClassName =
 
 const textareaClassName = `${textInputClassName} resize-none`
 
-// Local edit buffer only re-syncs from props when the sheet opens, so
-// re-opening after a cancel always starts from the last saved values
-// instead of whatever was typed (but not saved) last time it was open.
 const SettingsSheet = ({
   readOnly = false,
   dailyGoalMinutes,
@@ -83,9 +71,6 @@ const SettingsSheet = ({
     }
   }
 
-  // Same underlying Radix Dialog focus trap as the settings dialog this
-  // replaced — Tab doesn't advance past the first element on its own, so we
-  // cycle focus ourselves among the sheet's actual interactive elements.
   const handleContentKeyDown = (e) => {
     if (e.key !== "Tab") return
     const focusable = Array.from(
@@ -121,8 +106,6 @@ const SettingsSheet = ({
       onSaved(data)
       setOpen(false)
     } catch (err) {
-      // Leave the sheet open with whatever was typed so they can just
-      // retry, but say why it didn't save instead of failing silently.
       setError(err.message)
     } finally {
       setSaving(false)
@@ -132,10 +115,6 @@ const SettingsSheet = ({
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        {/* Every other icon-only button on the dashboard (session edit/
-            delete) is faint by default and brightens on hover — this one
-            had no color override at all, so it just inherited the ambient
-            near-white foreground color and stood out as looking "off". */}
         <Button
           variant="outline"
           size="icon"
@@ -147,20 +126,10 @@ const SettingsSheet = ({
       </SheetTrigger>
       <SheetContent
         onKeyDown={handleContentKeyDown}
-        // Radix focuses the first focusable element on open by default —
-        // here that's the "Daily goal" text input, which pops the mobile
-        // keyboard open immediately for no reason the moment you open
-        // Settings. Focus the panel itself instead (Radix already makes it
-        // focusable for exactly this case) so nothing is focused until you
-        // actually tap a field.
         onOpenAutoFocus={(e) => {
           e.preventDefault()
           e.currentTarget.focus()
         }}
-        // Fixed 380px overflowed off the left edge on anything narrower
-        // than that (e.g. a folded Galaxy Z Fold at 344px) since the sheet
-        // is fixed to the right edge — width now tracks the viewport with
-        // a small margin below the sm breakpoint, fixed 380px above it.
         className="bg-ts-surface border-ts-border w-[calc(100%-2rem)] sm:w-[380px]"
       >
         <SheetHeader>
@@ -228,17 +197,10 @@ const SettingsSheet = ({
               <span className="text-sm text-ts-text-secondary">Target date (optional)</span>
               <input
                 type="date"
-                // Native date inputs format themselves per the element's
-                // lang, not the app's — the document is lang="en" (plain
-                // en resolves to US-style m/d/y), which read as confusing.
-                // en-GB gets d/m/y without changing the page's actual lang.
                 lang="en-GB"
                 min={todayDateValue()}
                 value={targetDateInput}
                 onChange={(e) => {
-                  // min only grays out past dates in the native picker — it
-                  // doesn't stop one from being typed in directly, so clamp
-                  // here too rather than relying on the browser alone.
                   const value = e.target.value
                   setTargetDateInput(value && value < todayDateValue() ? todayDateValue() : value)
                 }}
@@ -263,9 +225,6 @@ const SettingsSheet = ({
 
         {error ? <p className="text-sm text-red-400 px-4">{error}</p> : null}
         <SheetFooter className="flex-row justify-end">
-          {/* outline variant's default bg-background/border are tuned for
-              sitting on the page background — too low-contrast against this
-              sheet's lighter ts-surface panel, so override both here. */}
           <Button
             variant="outline"
             size="sm"
