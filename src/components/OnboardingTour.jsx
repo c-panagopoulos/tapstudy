@@ -106,7 +106,7 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
     const el = targetId ? document.getElementById(targetId) : null
     if (el) {
       el.classList.add("tour-highlight")
-      el.scrollIntoView({ behavior: "smooth", block: "nearest" })
+      el.scrollIntoView({ behavior: "smooth", block: "start" })
     }
     return () => {
       if (el) el.classList.remove("tour-highlight")
@@ -159,7 +159,7 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
           animate={{ opacity: 1, scale: 1, top: pos.top, left: pos.left }}
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-          className="fixed w-[min(380px,calc(100vw-2rem))] z-50 bg-ts-surface border border-ts-border rounded-2xl p-5 shadow-lg"
+          className="fixed w-[min(380px,calc(100vw-2rem))] z-50 bg-ts-surface/95 backdrop-blur-md border border-ts-border-strong rounded-2xl p-5 shadow-2xl"
         >
           <div className="flex items-center justify-between mb-4">
             {STEPS.map((_, i) => {
