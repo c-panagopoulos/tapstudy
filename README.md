@@ -10,6 +10,9 @@ A self-hosted study session tracker triggered by an NFC tag: tap your phone
 on a tag on your desk to start a session, tap again to stop it. No app to
 open, no timer to remember to start.
 
+**[Live demo](https://tapstudy.cpanagopoulos.dev)** - read-only, seeded with
+sample data.
+
 <p align="center">
   <img src="docs/screenshots/dashboard.png" alt="tapstudy dashboard showing daily goal, stats, AI insights, and the study time chart">
 </p>
@@ -237,8 +240,9 @@ instead, so a description is always present either way.
 
 ## Read-only demo mode
 
-Set `READ_ONLY=true` (see `.env.example`) to run the same image as a
-public, look-but-don't-touch instance - every mutating route (`/api/scan`,
+The [live demo](https://tapstudy.cpanagopoulos.dev) linked at the top runs in
+this mode. Set `READ_ONLY=true` (see `.env.example`) to run the same image as
+a public, look-but-don't-touch instance - every mutating route (`/api/scan`,
 session edit/delete, settings) is blocked with a 403 at the backend, not
 just hidden in the UI, so it's safe to expose even if someone calls the API
 directly. Useful for a live demo alongside a private read-write instance,
