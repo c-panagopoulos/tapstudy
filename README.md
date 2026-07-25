@@ -1,4 +1,4 @@
-# TapStudy
+# tapstudy
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
@@ -293,7 +293,7 @@ layer when actually renting a server for this:
 ## Running with Docker
 
 ```bash
-git clone git@github.com:c-panagopoulos/TapStudy.git && cd TapStudy
+git clone git@github.com:c-panagopoulos/tapstudy.git && cd tapstudy
 docker compose up -d
 ```
 

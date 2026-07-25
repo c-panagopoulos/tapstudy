@@ -57,7 +57,7 @@ const AboutDialog = () => {
         </div>
 
         <a
-          href="https://github.com/c-panagopoulos/TapStudy"
+          href="https://github.com/c-panagopoulos/tapstudy"
           target="_blank"
           rel="noopener noreferrer"
           className="text-sm text-ts-accent hover:underline text-center"

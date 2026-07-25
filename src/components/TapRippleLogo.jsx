@@ -20,7 +20,7 @@ export default function TapRippleLogo({
       aria-label={
         status === "live"
           ? "Study session in progress"
-          : "TapStudy"
+          : "tapstudy"
       }
     >
       <span className="tap-ripple__ring tap-ripple__ring--outer" />
