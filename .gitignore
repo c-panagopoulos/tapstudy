@@ -156,7 +156,3 @@ vite.config.ts.timestamp-*
 
 # Personal homelab deploy script (hardcoded SSH target) - not meant to be public
 scripts/deploy.sh
-
-# Personal study/interview-prep notes, not project documentation
-STUDY_GUIDE.md
-CODE_NOTES.md
