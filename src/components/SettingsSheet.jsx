@@ -10,6 +10,7 @@ import {
   SheetFooter,
 } from "./animate-ui/components/radix/sheet"
 import { Button } from "./animate-ui/components/buttons/button"
+import FadeDivider from "./FadeDivider"
 
 const MAX_MINUTES = 24 * 60
 const MAX_GOAL_LENGTH = 200
@@ -172,7 +173,7 @@ const SettingsSheet = ({
             </label>
           </div>
 
-          <div className="h-px bg-ts-border" />
+          <FadeDivider strong />
 
           <div className="flex flex-col gap-3">
             <span className="text-xs font-medium text-ts-text-muted uppercase tracking-wide">
