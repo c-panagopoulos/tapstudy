@@ -159,7 +159,7 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
           animate={{ opacity: 1, scale: 1, top: pos.top, left: pos.left }}
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-          className="fixed w-[min(380px,calc(100vw-2rem))] z-50 bg-ts-surface/95 backdrop-blur-md border border-ts-border-strong rounded-2xl p-5 shadow-2xl"
+          className="fixed w-[min(380px,calc(100vw-2rem))] z-50 bg-ts-surface border-2 border-ts-border-strong rounded-2xl p-5 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8)]"
         >
           <div className="flex items-center justify-between mb-4">
             {STEPS.map((_, i) => {
