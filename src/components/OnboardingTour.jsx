@@ -6,8 +6,10 @@ const STEPS = [
   {
     targetId: null,
     title: "Welcome",
-    text: () =>
-      "You've already done this one - you opened tapstudy: an honest, low-friction record of where your study time actually goes.",
+    text: (readOnly) =>
+      readOnly
+        ? "You've already done this one - you opened tapstudy: an honest, low-friction record of where your study time actually goes. Everything you'll see in this tour is sample data for the demo, not anyone's real study history."
+        : "You've already done this one - you opened tapstudy: an honest, low-friction record of where your study time actually goes.",
   },
   {
     targetId: "tour-logo",
