@@ -17,6 +17,7 @@ import { FlipButton, FlipButtonFront, FlipButtonBack } from "./animate-ui/primit
 import Toast from "./Toast"
 import SessionActions from "./SessionActions"
 import TapRippleLogo from "./TapRippleLogo"
+import OnboardingTour from "./OnboardingTour"
 
 import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
@@ -35,6 +36,11 @@ const Dashboard = () => {
   const [readOnly, setReadOnly] = useState(false)
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [timezone, setTimezone] = useState('UTC')
+  const [tourOpen, setTourOpen] = useState(false)
+  const closeTour = () => {
+    setTourOpen(false)
+    localStorage.setItem('tapstudy:tourSeen', '1')
+  }
   const [toastMessage, setToastMessage] = useState(null)
   const [toastVariant, setToastVariant] = useState("success")
   const showError = (message) => {
@@ -118,6 +124,9 @@ const Dashboard = () => {
         setReadOnly(data.readOnly)
         setTimezone(data.timezone || 'UTC')
         setSettingsLoaded(true)
+        if (data.readOnly && !localStorage.getItem('tapstudy:tourSeen')) {
+          setTourOpen(true)
+        }
       } catch {
         showError("Couldn't load your settings, try refreshing")
         setSettingsLoaded(true)
@@ -203,7 +212,7 @@ const Dashboard = () => {
         animate="visible"
       >
         <motion.div variants={fadeUp} className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div id="tour-logo" className="flex items-center gap-3">
             <TapRippleLogo
               status={logoStatus}
               onCollapseEnd={() => setCollapsing(false)}
@@ -214,6 +223,7 @@ const Dashboard = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <div id="tour-settings">
             <SettingsSheet
               readOnly={readOnly}
               dailyGoalMinutes={dailyGoalMinutes}
@@ -232,6 +242,7 @@ const Dashboard = () => {
                 setToastMessage("Settings saved")
               }}
             />
+            </div>
             {!settingsLoaded ? (
               <span className="h-8 w-[88px] rounded-lg bg-ts-surface border border-ts-border animate-pulse" />
             ) : readOnly ? (
@@ -267,10 +278,10 @@ const Dashboard = () => {
             className="flex flex-col gap-3 xl:h-[var(--sidebar-h,auto)]"
             style={leftColHeight ? { '--sidebar-h': `${leftColHeight}px` } : undefined}
           >
-            <div className="shrink-0">
+            <div id="tour-daily-tip" className="shrink-0">
               <DailyTip refreshToken={insightsToken} />
             </div>
-            <div className="flex-1 min-h-0">
+            <div id="tour-ai-insights" className="flex-1 min-h-0">
               <AIInsight refreshToken={insightsToken} />
             </div>
           </motion.div>
@@ -280,7 +291,7 @@ const Dashboard = () => {
               variants={stagger(0.07)}
               className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3"
             >
-              <motion.div variants={fadeLeft}>
+              <motion.div id="tour-daily-goal" variants={fadeLeft}>
                 <GoalProgressRing
                   current={todayMinutes}
                   goal={dailyGoalMinutes}
@@ -323,6 +334,7 @@ const Dashboard = () => {
             </motion.div>
 
             <motion.div
+              id="tour-chart"
               variants={fadeUp}
               whileHover={{ y: -4 }}
               className="bg-ts-surface border border-ts-border rounded-2xl pt-5 px-5 pb-2"
@@ -438,9 +450,10 @@ const Dashboard = () => {
           </motion.div>
         </motion.div>
 
-        <Footer />
+        <Footer onOpenTour={readOnly ? () => setTourOpen(true) : null} />
       </motion.div>
       <Toast message={toastMessage} variant={toastVariant} onDismiss={() => setToastMessage(null)} />
+      <OnboardingTour open={tourOpen} onClose={closeTour} />
     </div>
   )
 }

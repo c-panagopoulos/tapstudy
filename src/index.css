@@ -141,4 +141,11 @@
     background: var(--color-ts-border-strong);
     border-radius: 4px;
   }
+
+  .tour-highlight {
+    outline: 2px solid var(--color-ts-accent);
+    outline-offset: 6px;
+    border-radius: 1rem;
+    transition: outline-color 0.3s;
+  }
 }

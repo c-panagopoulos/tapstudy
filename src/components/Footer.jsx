@@ -1,4 +1,5 @@
 import { motion } from "motion/react"
+import { CircleHelp } from "lucide-react"
 import { fadeUp } from "../lib/animations"
 import AboutDialog from "./AboutDialog"
 import FadeDivider from "./FadeDivider"
@@ -15,7 +16,7 @@ const LinkedInIcon = () => (
   </svg>
 )
 
-const Footer = () => (
+const Footer = ({ onOpenTour }) => (
   <motion.div variants={fadeUp} className="flex flex-col gap-3">
     <FadeDivider />
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -23,6 +24,15 @@ const Footer = () => (
         Runs entirely on your own hardware - <span className="text-ts-accent">local AI via Ollama, nothing sent to the cloud</span>. Built with React, Express &amp; PostgreSQL.
       </p>
       <div className="flex items-center gap-4">
+        {onOpenTour ? (
+          <button
+            onClick={onOpenTour}
+            aria-label="Show the guided tour"
+            className="text-ts-text-faint hover:text-ts-accent transition-colors"
+          >
+            <CircleHelp size={18} />
+          </button>
+        ) : null}
         <AboutDialog />
         <a
           href="https://github.com/c-panagopoulos"
