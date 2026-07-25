@@ -47,8 +47,6 @@ const Dashboard = () => {
     setToastVariant("error")
     setToastMessage(message)
   }
-  const [leftColHeight, setLeftColHeight] = useState(null)
-  const leftColRef = useRef(null)
   const [chartRangeDays, setChartRangeDays] = useState(() => {
     const stored = Number(localStorage.getItem('tapstudy:chartRangeDays'))
     return [7, 30, 90].includes(stored) ? stored : 7
@@ -58,11 +56,39 @@ const Dashboard = () => {
     localStorage.setItem('tapstudy:chartRangeDays', String(days))
   }
 
+  const sidebarRef = useRef(null)
+  const middleColRef = useRef(null)
+  const chartAreaRef = useRef(null)
+  const [sidebarHeight, setSidebarHeight] = useState(null)
+  const [middleColHeight, setMiddleColHeight] = useState(null)
+  const [chartAreaHeight, setChartAreaHeight] = useState(null)
+  const rowHeight = sidebarHeight && middleColHeight ? Math.max(sidebarHeight, middleColHeight) : null
+
   useEffect(() => {
-    const el = leftColRef.current
+    const el = sidebarRef.current
     if (!el) return
     const observer = new ResizeObserver(([entry]) => {
-      setLeftColHeight(entry.contentRect.height)
+      setSidebarHeight(entry.contentRect.height)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const el = middleColRef.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => {
+      setMiddleColHeight(entry.contentRect.height)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const el = chartAreaRef.current
+    if (!el) return
+    const observer = new ResizeObserver(([entry]) => {
+      setChartAreaHeight(entry.contentRect.height)
     })
     observer.observe(el)
     return () => observer.disconnect()
@@ -274,22 +300,28 @@ const Dashboard = () => {
           className="grid grid-cols-1 xl:grid-cols-[280px_minmax(0,1fr)_280px] gap-6 items-start"
         >
           <motion.div
+            ref={sidebarRef}
             variants={stagger(0.1)}
-            className="flex flex-col gap-3 xl:h-[var(--sidebar-h,auto)]"
-            style={leftColHeight ? { '--sidebar-h': `${leftColHeight}px` } : undefined}
+            className="flex flex-col gap-3 xl:min-h-[var(--row-h,auto)]"
+            style={rowHeight ? { '--row-h': `${rowHeight}px` } : undefined}
           >
             <div id="tour-daily-tip" className="shrink-0">
               <DailyTip refreshToken={insightsToken} />
             </div>
-            <div id="tour-ai-insights" className="flex-1 min-h-0">
+            <div id="tour-ai-insights">
               <AIInsight refreshToken={insightsToken} />
             </div>
           </motion.div>
 
-          <motion.div variants={stagger(0.12)} ref={leftColRef} className="space-y-6">
+          <motion.div
+            ref={middleColRef}
+            variants={stagger(0.12)}
+            className="flex flex-col gap-6 xl:min-h-[var(--row-h,auto)]"
+            style={rowHeight ? { '--row-h': `${rowHeight}px` } : undefined}
+          >
             <motion.div
               variants={stagger(0.07)}
-              className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3"
+              className="shrink-0 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3"
             >
               <motion.div id="tour-daily-goal" variants={fadeLeft}>
                 <GoalProgressRing
@@ -337,9 +369,9 @@ const Dashboard = () => {
               id="tour-chart"
               variants={fadeUp}
               whileHover={{ y: -4 }}
-              className="bg-ts-surface border border-ts-border rounded-2xl pt-5 px-5 pb-2"
+              className="flex-1 flex flex-col bg-ts-surface border border-ts-border rounded-2xl pt-5 px-5 pb-2"
             >
-              <div className="flex items-center justify-between mb-1">
+              <div className="shrink-0 flex items-center justify-between mb-1">
                 <h2 className="text-base font-semibold text-ts-text-primary">
                   Study time per day
                 </h2>
@@ -359,18 +391,20 @@ const Dashboard = () => {
                   ))}
                 </div>
               </div>
-              <p className="text-xs text-ts-text-faint mb-5">Last {chartRangeDays} days</p>
+              <p className="shrink-0 text-xs text-ts-text-faint mb-5">Last {chartRangeDays} days</p>
               <ChartDescription refreshToken={insightsToken} chartRangeDays={chartRangeDays} />
-              {!dailyStatsLoaded ? (
-                <EmptyState title="Couldn't load your stats" message="Try refreshing the page." />
-              ) : dailyStats.length === 0 ? (
-                <EmptyState
-                  title="No study time recorded yet"
-                  message="Tap your NFC tag or press “+ New session” to start your first session."
-                />
-              ) : (
-                <SimpleBarChart data={dailyStats} aria-describedby="study-chart-desc" />
-              )}
+              <div ref={chartAreaRef} className="flex-1 min-h-0">
+                {!dailyStatsLoaded ? (
+                  <EmptyState title="Couldn't load your stats" message="Try refreshing the page." />
+                ) : dailyStats.length === 0 ? (
+                  <EmptyState
+                    title="No study time recorded yet"
+                    message="Tap your NFC tag or press “+ New session” to start your first session."
+                  />
+                ) : (
+                  <SimpleBarChart data={dailyStats} height={chartAreaHeight || 220} aria-describedby="study-chart-desc" />
+                )}
+              </div>
             </motion.div>
           </motion.div>
 
@@ -378,8 +412,8 @@ const Dashboard = () => {
             variants={fadeUp}
             whileHover={{ y: -4 }}
             id="sessions"
-            className="bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] xl:h-[var(--sessions-h,400px)]"
-            style={leftColHeight ? { '--sessions-h': `${leftColHeight}px` } : undefined}
+            className="bg-ts-surface border border-ts-border rounded-2xl p-5 scroll-mt-6 flex flex-col h-[400px] xl:h-[var(--row-h,400px)]"
+            style={rowHeight ? { '--row-h': `${rowHeight}px` } : undefined}
           >
             <div className="flex items-center justify-between mb-2 shrink-0">
               <h2 className="text-base font-semibold text-ts-text-primary">Sessions</h2>

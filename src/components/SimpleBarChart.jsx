@@ -42,7 +42,7 @@ const ChartTooltip = ({ active, payload, label }) => {
   )
 }
 
-const SimpleBarChart = ({ data: rawData, ...rest }) => {
+const SimpleBarChart = ({ data: rawData, height = 220, ...rest }) => {
   const data = rawData.map(entry => ({
     ...entry,
     total_hours: Math.round((Number(entry.total_minutes) / 60) * 100) / 100
@@ -51,7 +51,7 @@ const SimpleBarChart = ({ data: rawData, ...rest }) => {
 
   return (
     <div {...rest}>
-      <ResponsiveContainer width="100%" height={220}>
+      <ResponsiveContainer width="100%" height={height}>
         <BarChart data={data} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ts-border)" />
           <XAxis

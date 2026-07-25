@@ -44,7 +44,7 @@ const AIInsight = ({ refreshToken }) => {
     <motion.div
       variants={fadeUp}
       whileHover={{ y: -4 }}
-      className="h-full bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col"
+      className="bg-ts-surface border border-ts-border rounded-2xl px-5 py-4 flex flex-col"
     >
       <h2 className="shrink-0 text-base font-semibold text-ts-text-primary">
         <span className="text-ts-accent">AI</span> Insights
@@ -52,9 +52,9 @@ const AIInsight = ({ refreshToken }) => {
       {status === "ready" && !hasBroaderScope ? (
         <p className="shrink-0 text-xs text-ts-text-faint mb-1">Last 7 days</p>
       ) : null}
-      <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex flex-col min-h-[70px]">
         {status === "loading" ? (
-          <div className="flex-1 flex items-center justify-center gap-3">
+          <div className="flex-1 flex items-center gap-3">
             <p className="text-sm text-ts-text-secondary flex items-center gap-1.5">
               Thinking about your week
               <Orbit size="16" speed="1.5" color="var(--color-ts-accent)" />
@@ -75,7 +75,7 @@ const AIInsight = ({ refreshToken }) => {
             </p>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto scrollbar-surface">
+          <div className="flex flex-col">
             {insights.map((text, i) => (
               <div key={i}>
                 {i > 0 ? <FadeDivider strong /> : null}
