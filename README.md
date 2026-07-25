@@ -50,6 +50,8 @@ do that, so I built the tracker around it.
    goal - free-text goal, target date, current topic - which feeds two
    extra insight patterns tying your stats to what you're actually working
    toward, plus a pace projection once you're within reach of the deadline.
+5. First-time visitors get a short guided tour pointing out each of the
+   above; it can be reopened anytime from the help icon in the footer.
 
 ## Getting started
 

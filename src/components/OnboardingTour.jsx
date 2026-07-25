@@ -65,6 +65,7 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
   const [prevOpen, setPrevOpen] = useState(open)
   const [pos, setPos] = useState({ top: 0, left: 0 })
   const panelRef = useRef(null)
+  const previouslyFocusedRef = useRef(null)
 
   if (open !== prevOpen) {
     setPrevOpen(open)
@@ -141,6 +142,22 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, step])
 
+  useEffect(() => {
+    if (open) {
+      previouslyFocusedRef.current = document.activeElement
+      panelRef.current?.focus()
+    } else {
+      previouslyFocusedRef.current?.focus?.()
+    }
+  }, [open])
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      onClose()
+    }
+  }
+
   const isFirst = step === 1
   const isLast = step === STEPS.length
   const current = STEPS[step - 1]
@@ -157,13 +174,22 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
       {open ? (
         <motion.div
           ref={panelRef}
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="tour-step-title"
+          aria-describedby="tour-step-desc"
+          tabIndex={-1}
+          onKeyDown={handleKeyDown}
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1, top: pos.top, left: pos.left }}
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-          className="fixed w-[min(380px,calc(100vw-2rem))] z-50 bg-ts-surface border-2 border-ts-border-strong rounded-2xl p-5 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8)]"
+          className="fixed w-[min(380px,calc(100vw-2rem))] z-50 bg-ts-surface border-2 border-ts-border-strong rounded-2xl p-5 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8)] outline-none"
         >
-          <div className="flex items-center justify-between mb-4">
+          <span className="sr-only">
+            Step {step} of {STEPS.length}
+          </span>
+          <div aria-hidden="true" className="flex items-center justify-between mb-4">
             {STEPS.map((_, i) => {
               const n = i + 1
               const status = indicatorStatus(n)
@@ -210,7 +236,7 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
             })}
           </div>
 
-          <div className="relative overflow-hidden min-h-[110px]">
+          <div className="relative overflow-hidden min-h-[110px]" aria-live="polite">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={step}
@@ -219,8 +245,8 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
                 exit={{ opacity: 0, x: -12 }}
                 transition={{ duration: 0.2 }}
               >
-                <h3 className="text-sm font-semibold text-ts-text-primary mb-1.5">{current.title}</h3>
-                <p className="text-sm text-ts-text-secondary leading-relaxed">{current.text(readOnly)}</p>
+                <h3 id="tour-step-title" className="text-sm font-semibold text-ts-text-primary mb-1.5">{current.title}</h3>
+                <p id="tour-step-desc" className="text-sm text-ts-text-secondary leading-relaxed">{current.text(readOnly)}</p>
               </motion.div>
             </AnimatePresence>
           </div>
