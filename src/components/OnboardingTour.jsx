@@ -88,9 +88,11 @@ const OnboardingTour = ({ open, onClose, readOnly }) => {
     }
 
     const rect = el.getBoundingClientRect()
-    let top = rect.bottom + GAP
+    const visibleBottom = Math.min(rect.bottom, window.innerHeight - MARGIN)
+    let top = visibleBottom + GAP
     if (top + panelHeight > window.innerHeight - MARGIN) {
-      top = rect.top - panelHeight - GAP
+      const above = rect.top - panelHeight - GAP
+      top = above >= MARGIN ? above : top
     }
     top = Math.min(Math.max(top, MARGIN), Math.max(MARGIN, window.innerHeight - panelHeight - MARGIN))
 
