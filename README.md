@@ -10,6 +10,10 @@ A self-hosted study session tracker triggered by an NFC tag: tap your phone
 on a tag on your desk to start a session, tap again to stop it. No app to
 open, no timer to remember to start.
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="tapstudy dashboard showing daily goal, stats, AI insights, and the study time chart">
+</p>
+
 ## Contents
 
 - [Why this exists](#why-this-exists)
@@ -42,6 +46,12 @@ do that, so I built the tracker around it.
    `POST /api/scan` once: if there's no open session it starts one, if
    there's one running it closes it. A checkmark or stop animation confirms
    which one just happened, then it drops you back on the dashboard.
+
+   <p align="center">
+     <img src="docs/screenshots/scan-started.jpg" alt="Confirmation screen after tapping the NFC tag to start a session" width="260">
+     <img src="docs/screenshots/scan-stopped.jpg" alt="Confirmation screen after tapping the NFC tag to stop a session" width="260">
+   </p>
+
 3. The dashboard (`/`) shows today/weekly/streak stats, a study-time bar
    chart (7/30/90-day views), the session list (each entry editable or
    deletable, for the inevitable forgotten tap), a curated daily study tip,
