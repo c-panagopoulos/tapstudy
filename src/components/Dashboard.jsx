@@ -124,7 +124,7 @@ const Dashboard = () => {
         setReadOnly(data.readOnly)
         setTimezone(data.timezone || 'UTC')
         setSettingsLoaded(true)
-        if (data.readOnly && !localStorage.getItem('tapstudy:tourSeen')) {
+        if (!localStorage.getItem('tapstudy:tourSeen')) {
           setTourOpen(true)
         }
       } catch {
@@ -450,10 +450,10 @@ const Dashboard = () => {
           </motion.div>
         </motion.div>
 
-        <Footer onOpenTour={readOnly ? () => setTourOpen(true) : null} />
+        <Footer onOpenTour={() => setTourOpen(true)} />
       </motion.div>
       <Toast message={toastMessage} variant={toastVariant} onDismiss={() => setToastMessage(null)} />
-      <OnboardingTour open={tourOpen} onClose={closeTour} />
+      <OnboardingTour open={tourOpen} onClose={closeTour} readOnly={readOnly} />
     </div>
   )
 }
