@@ -143,7 +143,7 @@
   }
 
   .tour-highlight {
-    box-shadow: inset 0 0 0 2px var(--color-ts-accent);
+    box-shadow: 0 0 0 3px var(--color-ts-accent);
     border-radius: 1rem;
     scroll-margin-top: 16px;
   }
