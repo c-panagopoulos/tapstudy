@@ -62,7 +62,7 @@ const AboutDialog = () => {
           rel="noopener noreferrer"
           className="text-sm text-ts-accent hover:underline text-center"
         >
-          View the full write-up on GitHub →
+          View the full write-up on GitHub
         </a>
       </DialogContent>
     </Dialog>
