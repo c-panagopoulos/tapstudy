@@ -312,7 +312,11 @@ Every "what day is this" calculation (streaks, today/weekly totals, which
 day an insight talks about) is computed in the `TZ` env var's timezone
 (`Europe/Athens` by default, an IANA name like `America/New_York`). If
 you're self-hosting this from somewhere else, set it in `.env`, or sessions
-get bucketed into the wrong calendar day near your local midnight.
+get bucketed into the wrong calendar day near your local midnight. Session
+timestamps themselves are always computed in Node as UTC before being
+stored, rather than left to the database's own `now()` - Postgres derives
+its default session timezone from the same `TZ` value, and letting it
+resolve the timestamp would silently store local wall-clock time instead.
 
 To move the built image to another machine (e.g. a homelab server) without
 rebuilding there:
