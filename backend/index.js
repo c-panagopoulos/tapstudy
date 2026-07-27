@@ -148,9 +148,9 @@ const MAX_GOAL_TEXT_LENGTH = 200;
 const MAX_CURRENT_TOPIC_LENGTH = 100;
 const MAX_DAILY_MINUTES = 24 * 60;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
-// eslint-disable-next-line no-control-regex -- intentional: detecting control chars is the point
+// eslint-disable-next-line no-control-regex
 const HAS_DISALLOWED_CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/;
-// eslint-disable-next-line no-control-regex -- intentional: detecting control chars is the point
+// eslint-disable-next-line no-control-regex
 const HAS_ANY_CONTROL_CHARS = /[\x00-\x1F\x7F]/;
 
 const isValidCalendarDate = (dateStr) => {
