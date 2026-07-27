@@ -45,6 +45,8 @@ const blockIfReadOnly = (req, res, next) => {
 
 const APP_TIMEZONE = process.env.TZ || "Europe/Athens"
 
+const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString()
+
 pool.query(`
 CREATE TABLE IF NOT EXISTS settings (
   id INTEGER PRIMARY KEY DEFAULT 1,
@@ -86,14 +88,16 @@ app.post("/api/scan", blockIfReadOnly, async (req, res) => {
   if (openSession.rows.length > 0) {
 
     const id = openSession.rows[0].id;
-    await pool.query("UPDATE sessions SET end_time = NOW() WHERE id = $1", [
+    await pool.query("UPDATE sessions SET end_time = $1 WHERE id = $2", [
+      new Date().toISOString(),
       id,
     ]);
     res.json({ status: "stopped", id });
   } else {
 
     const result = await pool.query(
-      "INSERT INTO sessions (start_time) VALUES (NOW()) RETURNING *",
+      "INSERT INTO sessions (start_time) VALUES ($1) RETURNING *",
+      [new Date().toISOString()],
     );
     res.json({ status: "started", session: result.rows[0] });
   }
@@ -129,7 +133,7 @@ app.patch("/api/sessions/:id", blockIfReadOnly, async (req, res) => {
 
   const result = await pool.query(
     "UPDATE sessions SET start_time = $1, end_time = $2 WHERE id = $3 RETURNING *",
-    [startDate, endDate, id]
+    [startDate.toISOString(), endDate.toISOString(), id]
   );
   if (result.rows.length === 0) return res.status(404).json({ error: "session not found" });
   res.json(result.rows[0]);
@@ -775,9 +779,9 @@ SELECT start_time, end_time
 FROM sessions
 WHERE end_time IS NOT NULL
   AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
-  AND start_time >= NOW() - INTERVAL '28 days'
+  AND start_time >= $1
 ORDER BY start_time
-    `);
+    `, [daysAgo(28)]);
     const facts = await buildFactsWithGoal(sessionsResult.rows)
     const patterns = selectInsightPatterns(facts)
 
@@ -819,9 +823,9 @@ SELECT start_time, end_time
 FROM sessions
 WHERE end_time IS NOT NULL
   AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
-  AND start_time >= NOW() - INTERVAL '28 days'
+  AND start_time >= $1
 ORDER BY start_time
-    `);
+    `, [daysAgo(28)]);
     const facts = buildInsightFacts(sessionsResult.rows)
 
     if (!weeklyShapePattern.applies(facts)) {
@@ -864,9 +868,9 @@ SELECT start_time, end_time
 FROM sessions
 WHERE end_time IS NOT NULL
   AND EXTRACT(EPOCH FROM (end_time - start_time)) >= 60
-  AND start_time >= NOW() - INTERVAL '28 days'
+  AND start_time >= $1
 ORDER BY start_time
-    `);
+    `, [daysAgo(28)]);
     const facts = await buildFactsWithGoal(sessionsResult.rows)
 
     const matched = INSIGHT_PATTERNS.find((p) => p.key !== "weeklySummary" && p.applies(facts))
