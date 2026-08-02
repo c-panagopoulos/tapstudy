@@ -23,6 +23,8 @@ import { IconClock, IconCalendarWeek, IconChartLine, IconFlame } from "./icons"
 import { fadeUp, fadeLeft, stagger } from "../lib/animations"
 import { formatDuration, formatSessionTime, computeStats } from "../lib/format"
 
+const XL_BREAKPOINT = 1280
+
 const Dashboard = () => {
   const [sessions, setSessions] = useState([])
   const [sessionsLoaded, setSessionsLoaded] = useState(false)
@@ -68,6 +70,7 @@ const Dashboard = () => {
     const el = sidebarRef.current
     if (!el) return
     const observer = new ResizeObserver(([entry]) => {
+      if (window.innerWidth < XL_BREAKPOINT) return
       setSidebarHeight(entry.contentRect.height)
     })
     observer.observe(el)
@@ -78,6 +81,7 @@ const Dashboard = () => {
     const el = middleColRef.current
     if (!el) return
     const observer = new ResizeObserver(([entry]) => {
+      if (window.innerWidth < XL_BREAKPOINT) return
       setMiddleColHeight(entry.contentRect.height)
     })
     observer.observe(el)
