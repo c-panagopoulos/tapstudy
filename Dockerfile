@@ -1,5 +1,5 @@
 # ---- frontend build ----
-FROM node:20-bookworm-slim AS frontend-build
+FROM node:24-bookworm-slim AS frontend-build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm install
@@ -9,13 +9,13 @@ COPY src ./src
 RUN npm run build
 
 # ---- backend deps ----
-FROM node:20-bookworm-slim AS backend-deps
+FROM node:24-bookworm-slim AS backend-deps
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev
 
 # ---- final image: postgres + node backend + nginx, all in one container ----
-FROM node:20-bookworm-slim
+FROM node:24-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       postgresql postgresql-contrib nginx \
