@@ -143,7 +143,7 @@ little ceremony as possible:
 
 ```mermaid
 flowchart LR
-    Dev["dev machine\ndocker build"] -->|"docker save + ssh"| Homelab["homelab N100\ndocker load, up"]
+    Dev["dev machine\ndocker build"] -->|"docker save + ssh"| Homelab["homelab server\ndocker load, up"]
     Homelab -->|Tailscale| Anywhere["phone / laptop\non any network"]
 ```
 
@@ -240,8 +240,13 @@ instead, so a description is always present either way.
 
 ## Read-only demo mode
 
-The [live demo](https://tapstudy.cpanagopoulos.dev) linked at the top runs in
-this mode. Set `READ_ONLY=true` (see `.env.example`) to run the same image as
+The [live demo](https://tapstudy.cpanagopoulos.dev) linked at the top comes from
+an instance in this mode. That instance stays private on my homelab: visitors get
+the frontend and a regularly exported copy of its data, so they never reach the
+backend, the database or the model. Its insights are written by Gemma 4 E4B
+instead of the default model.
+
+Set `READ_ONLY=true` (see `.env.example`) to run the same image as
 a public, look-but-don't-touch instance - every mutating route (`/api/scan`,
 session edit/delete, settings) is blocked with a 403 at the backend, not
 just hidden in the UI, so it's safe to expose even if someone calls the API
@@ -286,9 +291,9 @@ layer when actually renting a server for this:
   by default - kept small on purpose so this runs on modest self-hosted
   hardware out of the box; override with `OLLAMA_MODEL` in `.env` if your
   box has RAM to spare
-- **Deployment** - single Docker image (Postgres + Express + nginx), running
-  read-only on a Hetzner VPS behind Cloudflare for the public demo, and
-  read-write on a homelab server for daily use
+- **Deployment** - single Docker image (Postgres + Express + nginx) on my
+  homelab. The public demo is a static copy of the read-only app, behind a
+  Cloudflare Tunnel
 
 ## Running with Docker
 
